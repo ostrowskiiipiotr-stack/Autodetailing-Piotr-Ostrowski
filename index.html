@@ -1,11 +1,25 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="de">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Piotr Ostrowski — Auto Detailing</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<title>Autoaufbereitung Hamburg · Barsbüttel | Piotr Ostrowski Auto Detailing</title>
+<meta name="description" content="Professionelle Fahrzeugaufbereitung in Barsbüttel bei Hamburg: Innenreinigung, Lackpolitur und Keramikversiegelung. Termine nach Vereinbarung.">
+<link rel="canonical" href="https://piotr-ostrowski-autodetailing.de/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="https://piotr-ostrowski-autodetailing.de/">
+<meta property="og:title" content="Piotr Ostrowski Auto Detailing · Hamburg · Barsbüttel">
+<meta property="og:description" content="Professionelle Fahrzeugaufbereitung in Barsbüttel bei Hamburg: Innenreinigung, Lackpolitur und Keramikversiegelung. Termine nach Vereinbarung.">
+<meta property="og:image" content="https://piotr-ostrowski-autodetailing.de/icons/share.png">
+<meta name="theme-color" content="#e8e4de">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"LocalBusiness","name":"Piotr Ostrowski Auto Detailing","url":"https://piotr-ostrowski-autodetailing.de/","image":"https://piotr-ostrowski-autodetailing.de/icons/share.png","telephone":"+4917641528287","email":"ostrowski.autodetailing@gmail.com","priceRange":"149–1499 €","address":{"@type":"PostalAddress","streetAddress":"Ohlweg 5","postalCode":"22885","addressLocality":"Barsbüttel","addressCountry":"DE"},"sameAs":["https://www.instagram.com/ostrowski_autodetailing"]}
+</script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -52,7 +66,7 @@ gap: 14px;
 text-decoration: none;
 }
 
-.logo-icon { width: 42px; height: 42px; }
+.logo-icon { width: 46px; height: 40px; color: var(--black); }
 
 .nav-brand {
 display: flex;
@@ -137,8 +151,9 @@ opacity: 0.5;
 }
 
 .hero-logo-mark {
-width: 110px;
+width: 125px;
 height: 110px;
+color: var(--black);
 margin: 0 auto 48px;
 }
 
@@ -624,6 +639,8 @@ color: var(--mid);
 letter-spacing: 0.12em;
 }
 
+.footer-social { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; }
+
 .footer-social a {
 color: var(--mid);
 text-decoration: none;
@@ -634,6 +651,39 @@ transition: color 0.3s;
 }
 
 .footer-social a:hover { color: var(--black); }
+
+/* ── WHATSAPP ── */
+.wa-float {
+position: fixed;
+right: 24px;
+bottom: calc(24px + env(safe-area-inset-bottom));
+z-index: 90;
+display: flex;
+align-items: center;
+gap: 10px;
+padding: 13px 20px;
+background: var(--black);
+color: var(--bg);
+text-decoration: none;
+font-size: 12px;
+font-weight: 500;
+letter-spacing: 0.08em;
+transition: background 0.3s;
+}
+.wa-float svg { width: 20px; height: 20px; }
+.wa-float:hover { background: var(--gold); color: #fff; }
+
+/* ── MOBILE MENU ── */
+.nav-toggle { display: none; }
+
+section { scroll-margin-top: 60px; }
+
+a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+html { scroll-behavior: auto; }
+.sparkle-animate { animation: none; }
+}
 
 /* ── LANG SECTIONS ── */
 .lang-section { display: none; }
@@ -650,7 +700,45 @@ transition: color 0.3s;
 /* ── RESPONSIVE ── */
 @media (max-width: 768px) {
 nav { padding: 20px 24px; }
-.nav-links { display: none; }
+.nav-toggle {
+display: flex;
+flex-direction: column;
+justify-content: center;
+gap: 8px;
+width: 44px;
+height: 44px;
+padding: 0 8px;
+margin-right: -8px;
+background: none;
+border: none;
+cursor: pointer;
+}
+.nav-toggle span { display: block; height: 2px; background: var(--black); transition: transform 0.25s; }
+.nav-toggle[aria-expanded="true"] span:first-child { transform: translateY(5px) rotate(45deg); }
+.nav-toggle[aria-expanded="true"] span:last-child { transform: translateY(-5px) rotate(-45deg); }
+.nav-links {
+display: none;
+position: absolute;
+top: 100%;
+left: 0;
+right: 0;
+flex-direction: column;
+gap: 0;
+padding: 0 24px 16px;
+background: var(--bg);
+border-bottom: 1px solid var(--border);
+}
+.nav-links.open { display: flex; }
+.nav-links a { display: block; padding: 16px 0; font-size: 14px; color: var(--black); border-top: 1px solid var(--border); }
+.tab-btn { flex: 1; padding: 16px 8px; letter-spacing: 0.15em; }
+.hero-eyebrow { letter-spacing: 0.25em; white-space: nowrap; }
+.hero-subtitle { letter-spacing: 0.25em; white-space: nowrap; }
+.lang-switcher { gap: 16px; padding: 20px 12px; }
+.lang-btn { letter-spacing: 0.08em; }
+.package-card { min-width: 0; padding: 40px 24px; }
+.package-name { font-size: 18px; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+footer { padding-bottom: 96px; }
+.modal-box { padding: 48px 24px 32px; }
 section { padding: 70px 24px; }
 footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 .contact-grid { grid-template-columns: 1fr; gap: 40px; }
@@ -663,24 +751,20 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <!-- NAV -->
 <nav>
 <a href="#" class="nav-logo">
-<svg class="logo-icon" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-<circle cx="46" cy="50" r="36" stroke="#1a1a1a" stroke-width="5" fill="none" stroke-linecap="round"
-stroke-dasharray="195 35"
-stroke-dashoffset="-5"
-transform="rotate(-30 46 50)"/>
-<line x1="62" y1="50" x2="84" y2="50" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/>
-<line x1="62" y1="58" x2="78" y2="58" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/>
-<!-- sparkle -->
-<path d="M46 32 L48 44 L60 46 L48 48 L46 60 L44 48 L32 46 L44 44 Z" fill="#1a1a1a" class="sparkle-animate"/>
+<svg class="logo-icon" viewBox="630 284 266 234" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<path d="M854.6 363A113 113 0 1 0 859.9 417H717L708 432H840A97 97 0 1 1 837.2 363Z"/>
+<path d="M807 387H886Q892 387 892 393V397Q892 403 886 403H798Z"/>
+<path class="sparkle-animate" d="M745 341C748 367 755 374 782 377.5C755 381 748 388 745 414C742 388 735 381 708 377.5C735 374 742 367 745 341Z"/>
 </svg>
 <div class="nav-brand">
 <span class="nav-brand-name">Piotr Ostrowski</span>
 <span class="nav-brand-sub">Auto Detailing</span>
 </div>
 </a>
-<ul class="nav-links">
-<li><a href="#pakiety" data-translate="nav-packages">Pakete</a></li>
-<li><a href="#kontakt" data-translate="nav-contact">Kontakt</a></li>
+<button class="nav-toggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="nav-links"><span></span><span></span></button>
+<ul class="nav-links" id="nav-links">
+<li><a href="#pakiety-de" data-translate="nav-packages">Leistungen</a></li>
+<li><a href="#kontakt-de" data-translate="nav-contact">Kontakt</a></li>
 <li><a href="https://www.instagram.com/ostrowski_autodetailing?igsh=eTA1YXd4M3JkcTA5" target="_blank">Instagram</a></li>
 </ul>
 </nav>
@@ -689,14 +773,10 @@ transform="rotate(-30 46 50)"/>
 <header class="hero">
 <div class="hero-eyebrow">Barsbüttel, Hamburg</div>
 
-<svg class="hero-logo-mark" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-<circle cx="92" cy="100" r="72" stroke="#1a1a1a" stroke-width="8" fill="none" stroke-linecap="round"
-stroke-dasharray="390 70"
-stroke-dashoffset="-10"
-transform="rotate(-30 92 100)"/>
-<line x1="126" y1="100" x2="172" y2="100" stroke="#1a1a1a" stroke-width="8" stroke-linecap="round"/>
-<line x1="126" y1="116" x2="158" y2="116" stroke="#1a1a1a" stroke-width="8" stroke-linecap="round"/>
-<path d="M92 64 L96 88 L120 92 L96 96 L92 120 L88 96 L64 92 L88 88 Z" fill="#1a1a1a" class="sparkle-animate"/>
+<svg class="hero-logo-mark" viewBox="630 284 266 234" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<path d="M854.6 363A113 113 0 1 0 859.9 417H717L708 432H840A97 97 0 1 1 837.2 363Z"/>
+<path d="M807 387H886Q892 387 892 393V397Q892 403 886 403H798Z"/>
+<path class="sparkle-animate" d="M745 341C748 367 755 374 782 377.5C755 381 748 388 745 414C742 388 735 381 708 377.5C735 374 742 367 745 341Z"/>
 </svg>
 
 <h1 class="hero-name">Piotr Ostrowski</h1>
@@ -850,6 +930,7 @@ transform="rotate(-30 92 100)"/>
 <div class="contact-item"><span class="contact-label">Adres</span><span class="contact-value">Ohlweg 5, 22885 Barsbüttel</span></div>
 <div class="contact-cta-group">
 <a href="tel:+4917641528287" class="btn-primary">Zadzwoń teraz</a>
+<a href="https://wa.me/4917641528287?text=Cze%C5%9B%C4%87%20Piotr%2C%20interesuje%20mnie%20detailing%20auta." target="_blank" rel="noopener" class="btn-outline">WhatsApp</a>
 <a href="mailto:ostrowski.autodetailing@gmail.com?subject=Zapytanie o autodetailing" class="btn-outline">Napisz e-mail</a>
 <a href="https://www.instagram.com/ostrowski_autodetailing?igsh=eTA1YXd4M3JkcTA5" target="_blank" class="btn-outline">Instagram</a>
 </div>
@@ -977,7 +1058,7 @@ transform="rotate(-30 92 100)"/>
 </div>
 </div>
 </section>
-<section class="contact-section">
+<section id="kontakt-de" class="contact-section">
 <div class="section-eyebrow">Kontakt</div>
 <h2 class="section-title">Termin vereinbaren</h2>
 <div class="contact-grid">
@@ -987,6 +1068,7 @@ transform="rotate(-30 92 100)"/>
 <div class="contact-item"><span class="contact-label">Adresse</span><span class="contact-value">Ohlweg 5, 22885 Barsbüttel</span></div>
 <div class="contact-cta-group">
 <a href="tel:+4917641528287" class="btn-primary">Jetzt anrufen</a>
+<a href="https://wa.me/4917641528287?text=Hallo%20Piotr%2C%20ich%20interessiere%20mich%20f%C3%BCr%20eine%20Fahrzeugaufbereitung." target="_blank" rel="noopener" class="btn-outline">WhatsApp</a>
 <a href="mailto:ostrowski.autodetailing@gmail.com?subject=Anfrage Autodetailing" class="btn-outline">E-Mail schreiben</a>
 <a href="https://www.instagram.com/ostrowski_autodetailing?igsh=eTA1YXd4M3JkcTA5" target="_blank" class="btn-outline">Instagram</a>
 </div>
@@ -1114,7 +1196,7 @@ transform="rotate(-30 92 100)"/>
 </div>
 </div>
 </section>
-<section class="contact-section">
+<section id="kontakt-en" class="contact-section">
 <div class="section-eyebrow">Contact</div>
 <h2 class="section-title">Book an appointment</h2>
 <div class="contact-grid">
@@ -1124,6 +1206,7 @@ transform="rotate(-30 92 100)"/>
 <div class="contact-item"><span class="contact-label">Address</span><span class="contact-value">Ohlweg 5, 22885 Barsbüttel</span></div>
 <div class="contact-cta-group">
 <a href="tel:+4917641528287" class="btn-primary">Call now</a>
+<a href="https://wa.me/4917641528287?text=Hi%20Piotr%2C%20I%20am%20interested%20in%20detailing%20for%20my%20car." target="_blank" rel="noopener" class="btn-outline">WhatsApp</a>
 <a href="mailto:ostrowski.autodetailing@gmail.com?subject=Auto Detailing Inquiry" class="btn-outline">Send email</a>
 <a href="https://www.instagram.com/ostrowski_autodetailing?igsh=eTA1YXd4M3JkcTA5" target="_blank" class="btn-outline">Instagram</a>
 </div>
@@ -1145,10 +1228,14 @@ transform="rotate(-30 92 100)"/>
 </div>
 </div>
 
+<a class="wa-float" href="https://wa.me/4917641528287?text=Hallo%20Piotr%2C%20ich%20interessiere%20mich%20f%C3%BCr%20eine%20Fahrzeugaufbereitung." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.4A8.6 8.6 0 1 1 8 19.3z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.2"/></svg><span>WhatsApp</span></a>
+
 <!-- FOOTER -->
 <footer>
 <span class="footer-copy">© Piotr Ostrowski — Auto Detailing</span>
 <div class="footer-social">
+<a href="impressum.html">Impressum</a>
+<a href="datenschutz.html">Datenschutz</a>
 <a href="https://www.instagram.com/ostrowski_autodetailing?igsh=eTA1YXd4M3JkcTA5" target="_blank">@ostrowski_autodetailing</a>
 </div>
 </footer>
@@ -1159,6 +1246,12 @@ const translations = {
 de: { 'btn-call':'Jetzt anrufen','btn-packages':'Leistungen ansehen','nav-packages':'Leistungen','nav-contact':'Kontakt' },
 pl: { 'btn-call':'Zadzwoń teraz','btn-packages':'Zobacz usługi','nav-packages':'Usługi','nav-contact':'Kontakt' },
 en: { 'btn-call':'Call now','btn-packages':'See services','nav-packages':'Services','nav-contact':'Contact' }
+};
+const contactHref = { de:'#kontakt-de', pl:'#kontakt', en:'#kontakt-en' };
+const waHref = {
+de: 'https://wa.me/4917641528287?text=Hallo%20Piotr%2C%20ich%20interessiere%20mich%20f%C3%BCr%20eine%20Fahrzeugaufbereitung.',
+pl: 'https://wa.me/4917641528287?text=Cze%C5%9B%C4%87%20Piotr%2C%20interesuje%20mnie%20detailing%20auta.',
+en: 'https://wa.me/4917641528287?text=Hi%20Piotr%2C%20I%20am%20interested%20in%20detailing%20for%20my%20car.'
 };
 const packageHref = { de:'#pakiety-de', pl:'#pakiety', en:'#pakiety-en' };
 
@@ -1172,6 +1265,10 @@ var pkgBtn = document.querySelector('[data-translate="btn-packages"]');
 if (pkgBtn) pkgBtn.setAttribute('href', packageHref[lang]);
 var navPkg = document.querySelector('[data-translate="nav-packages"]');
 if (navPkg) navPkg.setAttribute('href', packageHref[lang]);
+var navContact = document.querySelector('[data-translate="nav-contact"]');
+if (navContact) navContact.setAttribute('href', contactHref[lang]);
+document.querySelector('.wa-float').setAttribute('href', waHref[lang]);
+document.documentElement.lang = lang;
 }
 
 function switchLang(lang, btn) {
@@ -1542,6 +1639,24 @@ if (e.key === 'Escape') closeModal();
 document.addEventListener('DOMContentLoaded', function() {
 switchLang('de', document.querySelector('.lang-btn.active'));
 });
+
+// ── MOBILE MENU ──
+(function() {
+var toggle = document.querySelector('.nav-toggle');
+var links = document.getElementById('nav-links');
+function setMenu(open) {
+links.classList.toggle('open', open);
+toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+toggle.addEventListener('click', function() { setMenu(!links.classList.contains('open')); });
+links.addEventListener('click', function(e) { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') setMenu(false); });
+})();
+
+// ── APP (home screen, offline) ──
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+navigator.serviceWorker.register('sw.js');
+}
 
 // Track current language for modals
 var _origSwitchLang = switchLang;
