@@ -9,7 +9,7 @@ import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
 
 const SERVICES = {
   interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna',
-  onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe'
+  onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe', complete: 'Komplet: polerowanie, ceramika, wnętrze'
 };
 const DAYTIMES = ['', 'morning', 'afternoon'];
 const showDate = d => d.split('-').reverse().join('.');
@@ -35,10 +35,10 @@ async function createBooking(request, env, ctx, body) {
   if (free.afternoon.includes(b.date)) b.daytime = 'afternoon';
 
   const id = crypto.randomUUID(), at = new Date().toISOString();
-  const done = await env.DB.prepare(`INSERT INTO bookings (id, created_at, updated_at, date, daytime, lang, service, size, cond, price_low, price_high, car, note, name, phone, email, days)
-    SELECT ?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16
-    WHERE ${stillFree('?3', '?16', '?17')}`)
-    .bind(id, at, b.date, b.daytime, b.lang, b.service, b.size, b.cond, b.low, b.high, b.car, b.note, b.name, b.phone, b.email, days, free.perDay).run();
+  const done = await env.DB.prepare(`INSERT INTO bookings (id, created_at, updated_at, date, daytime, lang, service, size, cond, price_low, price_high, car, note, name, phone, email, days, share)
+    SELECT ?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17
+    WHERE ${stillFree('?3', '?16', '?17', '?18')}`)
+    .bind(id, at, b.date, b.daytime, b.lang, b.service, b.size, b.cond, b.low, b.high, b.car, b.note, b.name, b.phone, b.email, days, free.share(b.service, b.date), free.perDay).run();
   if (!done.meta.changes) throw new HttpError(409, 'day_taken');
   ctx.waitUntil(countBooking(env));
   ctx.waitUntil(notifyOwner(env, { title: `Nowa rezerwacja: ${showDate(b.date)}${days > 1 ? ` (${days} dni)` : ''}`, body: `${b.name}, ${b.car}\n${SERVICES[b.service]}`, url: '/panel/' }));

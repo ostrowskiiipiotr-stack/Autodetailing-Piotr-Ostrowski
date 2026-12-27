@@ -4,19 +4,23 @@ import ICAL from 'ical.js';
 import { HttpError, json, addDays, berlinDate, getSetting, isDate, putSetting } from './util.js';
 
 const DAYS_AHEAD = 180, FRIDAY = 5;
-// days: how long the car stays; friday: can start on Friday after work
+// days: how long the car stays; friday: can start on Friday after work; perDay: how many of these cars fit into one full day;
+// notice: days in advance; leave: the owner takes time off for it, so every weekday is possible
+const usual = { days: 1, friday: false, perDay: 1, notice: 0, leave: false };
 const PACKAGES = {
-  interior: { days: 1, friday: false }, exterior: { days: 1, friday: true }, full: { days: 4, friday: true }, ceramic: { days: 2, friday: false },
-  onestep: { days: 2, friday: false }, twostage: { days: 3, friday: true }, multistage: { days: 4, friday: true }
+  interior: usual, exterior: { ...usual, friday: true, perDay: 2 }, full: { ...usual, days: 2 }, ceramic: { ...usual, days: 2 },
+  onestep: { ...usual, days: 2 }, twostage: { ...usual, days: 3, friday: true }, multistage: { ...usual, days: 4, notice: 14, leave: true },
+  // Polishing, coating and interior together. Not offered on the website yet.
+  complete: { ...usual, days: 4, notice: 14, leave: true }
 };
-const DEFAULTS = { weekdays: [5, 6, 0], holidays: true, fridayFrom: '14:00', workdays: false, perDay: 1, noticeDays: 1, packages: PACKAGES };
+const DEFAULTS = { weekdays: [5, 6, 0], holidays: true, fridayFrom: '14:00', perDay: 1, noticeDays: 1, packages: PACKAGES };
 const ICAL_URL = /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^/\s?#]+\/private-[\w-]+\/basic\.ics$/;
 const weekday = d => new Date(d + 'T12:00:00Z').getUTCDay();
 const range = (from, days) => Array.from({ length: days }, (_, i) => addDays(from, i));
 
 export async function calendarSettings(env) {
   const saved = await getSetting(env, 'calendar', {});
-  return { ...DEFAULTS, ...saved, packages: { ...PACKAGES, ...saved.packages } };
+  return { ...DEFAULTS, ...saved, packages: Object.fromEntries(Object.entries(PACKAGES).map(([k, p]) => [k, { ...p, ...saved.packages?.[k] }])) };
 }
 
 // Public holidays that are the same in Schleswig-Holstein, Hamburg and Niedersachsen
@@ -81,8 +85,8 @@ export async function googleBroken(env) {
 
 /* Free days */
 // What already takes days: planned jobs, and bookings that are not a job yet
-const TAKEN = `SELECT date, days FROM jobs WHERE status = 'planned'
-  UNION ALL SELECT date, days FROM bookings WHERE status IN ('new', 'confirmed') AND id NOT IN (SELECT booking_id FROM jobs WHERE booking_id IS NOT NULL)`;
+const TAKEN = `SELECT date, days, share FROM jobs WHERE status = 'planned'
+  UNION ALL SELECT date, days, share FROM bookings WHERE status IN ('new', 'confirmed') AND id NOT IN (SELECT booking_id FROM jobs WHERE booking_id IS NOT NULL)`;
 
 export async function availability(env, fresh) {
   const cfg = await calendarSettings(env), google = await googleDays(env, fresh);
@@ -93,24 +97,27 @@ export async function availability(env, fresh) {
     env.DB.prepare('SELECT date FROM extra_days WHERE date BETWEEN ? AND ?').bind(from, end)
   ])).map(r => r.results);
   const count = new Map();
-  taken.forEach(t => range(t.date, t.days).forEach(d => count.set(d, (count.get(d) || 0) + 1)));
+  taken.forEach(t => range(t.date, t.days).forEach(d => count.set(d, (count.get(d) || 0) + t.share)));
   const closed = new Set([...blocked.map(r => r.date), ...google.days]), added = new Set(extra.map(r => r.date));
   if (cfg.holidays) [0, 1].forEach(n => holidays(Number(from.slice(0, 4)) + n).forEach(d => added.add(d)));
-  const empty = d => !closed.has(d) && (count.get(d) || 0) < cfg.perDay;
+  const fits = (d, share) => !closed.has(d) && (count.get(d) || 0) + share <= cfg.perDay;
   const open = d => added.has(d) || cfg.weekdays.includes(weekday(d));
   const afterWork = d => weekday(d) === FRIDAY && !added.has(d);
+  // After work there is time for one car only
+  const share = (name, d) => (cfg.packages[name].days > 1 || afterWork(d) ? 1 : 1 / cfg.packages[name].perDay);
   const days = range(from, DAYS_AHEAD - cfg.noticeDays + 1), services = {};
   for (const [name, p] of Object.entries(cfg.packages)) {
-    services[name] = { days: p.days, dates: days.filter(d => open(d) && (p.friday || !afterWork(d)) && range(d, p.days).every(x => empty(x) && (open(x) || cfg.workdays))) };
+    const first = berlinDate(Math.max(cfg.noticeDays, p.notice));
+    services[name] = { days: p.days, dates: days.filter(d => d >= first && (p.leave || (open(d) && (p.friday || !afterWork(d)))) && range(d, p.days).every(x => fits(x, share(name, d)) && (p.leave || open(x)))) };
   }
-  return { services, afternoon: days.filter(d => afterWork(d) && open(d)), fridayFrom: cfg.fridayFrom, perDay: cfg.perDay };
+  return { services, share, afternoon: days.filter(d => afterWork(d) && open(d)), fridayFrom: cfg.fridayFrom, perDay: cfg.perDay };
 }
 
 // Condition for an INSERT: none of the days is full. Two people cannot take the same days at the same moment.
-// Parameters: first day, number of days, places per day
-export const stillFree = (date, days, places) => `NOT EXISTS (
+// Parameters: first day, number of days, part of a day, places per day
+export const stillFree = (date, days, share, places) => `NOT EXISTS (
   WITH RECURSIVE d (day, n) AS (SELECT ${date}, 1 UNION ALL SELECT date(day, '+1 day'), n + 1 FROM d WHERE n < ${days})
-  SELECT 1 FROM d WHERE (SELECT COUNT(*) FROM (${TAKEN}) t WHERE d.day BETWEEN t.date AND date(t.date, '+' || (t.days - 1) || ' days')) >= ${places})`;
+  SELECT 1 FROM d WHERE (SELECT COALESCE(SUM(t.share), 0) FROM (${TAKEN}) t WHERE d.day BETWEEN t.date AND date(t.date, '+' || (t.days - 1) || ' days')) + ${share} > ${places})`;
 
 /* Settings in the panel */
 const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -124,11 +131,11 @@ export async function calendarRoute(path, method, env, body) {
     const weekdays = Array.isArray(body.weekdays) ? [...new Set(body.weekdays)].filter(d => int(d, 0, 6)) : null, packages = {};
     for (const name of Object.keys(PACKAGES)) {
       const p = body.packages?.[name];
-      if (!p || !int(p.days, 1, 14)) throw new HttpError(400, 'invalid');
-      packages[name] = { days: p.days, friday: p.friday === true };
+      if (!p || !int(p.days, 1, 14) || !int(p.perDay, 1, 4) || !int(p.notice, 0, 90)) throw new HttpError(400, 'invalid');
+      packages[name] = { days: p.days, friday: p.friday === true, perDay: p.perDay, notice: p.notice, leave: p.leave === true };
     }
     if (!weekdays || !int(body.perDay, 1, 10) || !int(body.noticeDays, 0, 30) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.fridayFrom)) throw new HttpError(400, 'invalid');
-    await putSetting(env, 'calendar', { weekdays, packages, perDay: body.perDay, noticeDays: body.noticeDays, fridayFrom: body.fridayFrom, holidays: body.holidays === true, workdays: body.workdays === true });
+    await putSetting(env, 'calendar', { weekdays, packages, perDay: body.perDay, noticeDays: body.noticeDays, fridayFrom: body.fridayFrom, holidays: body.holidays === true });
     return json({ ok: true });
   }
   if ((path === 'blocked' || path === 'extra') && (method === 'POST' || method === 'DELETE')) {

@@ -5,7 +5,7 @@ import { HttpError, json, berlinDate, getSetting, isDate, putSetting } from './u
 // Item texts end up on the German invoice
 const SERVICES = {
   interior: 'Innenreinigung', exterior: 'Außenpflege', full: 'Komplettaufbereitung', ceramic: 'Keramikversiegelung',
-  onestep: 'One-Step-Politur', twostage: 'Zweistufige Politur', multistage: 'Mehrstufige Politur'
+  onestep: 'One-Step-Politur', twostage: 'Zweistufige Politur', multistage: 'Mehrstufige Politur', complete: 'Politur, Keramikversiegelung und Innenreinigung'
 };
 const SELLER = { name: 'Piotr Rafał Ostrowski', company: 'Piotr Ostrowski Auto Detailing', street: 'Am Hühnerbruch 33', city: '21354 Bleckede', phone: '+49 176 4152 8287', email: 'ostrowski.autodetailing@gmail.com' };
 const CLIENT = { name: 80, company: 80, street: 80, city: 80, phone: 30, email: 120, note: 500 };
@@ -46,26 +46,26 @@ async function jobFromBooking(env, bookingId) {
     client = crypto.randomUUID();
     steps.push(insertClient(env, client, { ...Object.fromEntries(Object.keys(CLIENT).map(k => [k, ''])), name: b.name, phone: b.phone, email: b.email }));
   }
-  steps.push(env.DB.prepare('INSERT INTO jobs (id, created_at, updated_at, client_id, booking_id, date, days, car, items, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, now(), now(), client, b.id, b.date, b.days, b.car, JSON.stringify([{ text: SERVICES[b.service], qty: 1, price: 0 }]), b.note));
+  steps.push(env.DB.prepare('INSERT INTO jobs (id, created_at, updated_at, client_id, booking_id, date, days, share, car, items, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, now(), now(), client, b.id, b.date, b.days, b.share, b.car, JSON.stringify([{ text: SERVICES[b.service], qty: 1, price: 0 }]), b.note));
   await env.DB.batch(steps);
   return id;
 }
 
 async function saveJob(env, id, body) {
-  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), days: Number.isInteger(body.days) && body.days >= 1 && body.days <= 31 ? body.days : 1, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned' };
+  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), days: Number.isInteger(body.days) && body.days >= 1 && body.days <= 31 ? body.days : 1, share: body.share > 0 && body.share < 1 ? body.share : 1, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned' };
   if (!isDate(j.date) || !j.car || !['planned', 'done'].includes(j.status)) throw invalid();
   if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(j.client).first())) throw invalid();
-  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.days, j.status, now()];
+  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.days, j.days > 1 ? 1 : j.share, j.status, now()];
   if (!id) {
     id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, days, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
+    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, days, share, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
     return id;
   }
   const old = await env.DB.prepare('SELECT booking_id FROM jobs WHERE id = ?').bind(id).first();
   if (!old) throw new HttpError(404, 'not_found');
   await env.DB.batch([
-    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, days = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
+    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, days = ?, share = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
     env.DB.prepare("UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status IN ('confirmed', 'done')").bind(j.status === 'done' ? 'done' : 'confirmed', now(), old.booking_id)
   ]);
   return id;

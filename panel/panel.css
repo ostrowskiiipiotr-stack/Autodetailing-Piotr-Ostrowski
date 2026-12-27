@@ -126,10 +126,10 @@ summary { min-height: 48px; padding: 12px 0; font-weight: 500; cursor: pointer; 
 .pad path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 /* Calendar settings */
 .check.row { min-height: 48px; }
-.check input[type=checkbox] { flex: none; width: 24px; height: 24px; accent-color: var(--ink); }
-.package { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-bottom: 8px; padding: 14px 16px; background: var(--card); }
-.package legend { float: left; width: 100%; margin-bottom: 4px; }
-.package label { display: flex; align-items: center; gap: 10px; }
+.package input[type=checkbox], .check input[type=checkbox] { flex: none; width: 24px; height: 24px; accent-color: var(--ink); }
+.package { margin: 0 0 8px; padding: 2px 16px; background: var(--card); }
+.package[open] { padding-bottom: 14px; }
+.package label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .package input[type=number] { width: 72px; background: var(--bg); }
 .package p { width: 100%; margin: 4px 0 0; }
 .steps { margin: 0 0 16px 20px; }

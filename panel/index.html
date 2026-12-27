@@ -130,8 +130,7 @@
 <label class="row">Najwcześniej za ile dni <input id="noticeDays" type="number" min="0" max="30" inputmode="numeric"></label>
 <h2>Ile dni zajmuje pakiet</h2>
 <div id="packages"></div>
-<label class="check row"><span>Auto może stać u mnie także w dni, kiedy jestem w pracy</span><input id="workdays" type="checkbox"></label>
-<p class="hint">Bez tego pakiet na 4 dni da się zarezerwować tylko w długi weekend albo na urlopie.</p>
+<p class="hint">„Biorę wolne w pracy” oznacza, że klient może wybrać każdy dzień tygodnia.</p>
 <button class="primary">Zapisz</button>
 </form>
 <h2>Kalendarz Google</h2>
@@ -180,6 +179,7 @@
 <label>Klient<select id="job-client" required></select></label>
 <label>Data<input id="job-date" type="date" required></label>
 <label>Ile dni zajmie<input id="job-days" type="number" min="1" max="31" inputmode="numeric" required></label>
+<label class="check"><input id="job-half" type="checkbox">Zajmuje tylko pół dnia</label>
 <label>Godzina przyjazdu (opcjonalnie)<input id="job-time" type="time"></label>
 <label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
 <label>Tablica (opcjonalnie)<input id="job-plate" maxlength="20" autocapitalize="characters"></label>

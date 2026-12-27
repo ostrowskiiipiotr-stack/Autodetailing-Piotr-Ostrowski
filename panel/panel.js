@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const SERVICES = {
   interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna',
-  onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe'
+  onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe', complete: 'Komplet: polerowanie, ceramika, wnętrze'
 };
 const SIZES = ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'];
 const CONDS = ['zadbane', 'normalne', 'mocno zużyte'];
@@ -156,10 +156,10 @@ async function loadCalendar() {
   $('weekdays').replaceChildren(...[[1, 'Pn'], [2, 'Wt'], [3, 'Śr'], [4, 'Cz'], [5, 'Pt'], [6, 'So'], [0, 'Nd']].map(([n, name]) =>
     el('label', {}, el('input', { type: 'checkbox', value: n, checked: c.weekdays.includes(n) }), el('span', { textContent: name }))));
   ['perDay', 'noticeDays', 'fridayFrom'].forEach(k => { $(k).value = c[k]; });
-  ['holidays', 'workdays'].forEach(k => { $(k).checked = c[k]; });
-  $('packages').replaceChildren(...Object.entries(SERVICES).map(([key, name]) => el('fieldset', { className: 'package' }, el('legend', { textContent: name }),
-    el('label', {}, 'Dni ', el('input', { type: 'number', min: 1, max: 14, value: c.packages[key].days, required: true, inputMode: 'numeric' })),
-    el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: c.packages[key].friday }), 'od piątku po pracy'),
+  $('holidays').checked = c.holidays;
+  $('packages').replaceChildren(...Object.entries(SERVICES).map(([key, name]) => el('details', { className: 'package' }, el('summary', {}, name, el('span', { className: 'meta', textContent: ` ${c.packages[key].days} ${c.packages[key].days === 1 ? 'dzień' : 'dni'}` })),
+    ...[['days', 'Ile dni', 1, 14], ['perDay', 'Ile takich aut w jeden dzień', 1, 4], ['notice', 'Najwcześniej za ile dni', 0, 90]].map(([k, label, min, max]) => el('label', {}, label, el('input', { type: 'number', name: k, min, max, value: c.packages[key][k], required: true, inputMode: 'numeric' }))),
+    ...[['friday', 'Może zacząć się w piątek po pracy'], ['leave', 'Biorę na to wolne w pracy']].map(([k, label]) => el('label', {}, label, el('input', { type: 'checkbox', name: k, checked: c.packages[key][k] }))),
     el('p', { className: 'meta', textContent: c.next[key].length ? 'Najbliższe terminy: ' + c.next[key].map(d => day(d).slice(0, 6)).join(', ') : 'Brak wolnych terminów przez pół roku' }))));
   const g = c.google;
   $('google-text').textContent = !g.connected ? 'Niepołączony. Po połączeniu każdy wpis w Kalendarzu Google zajmie ten dzień na stronie.' :
@@ -172,9 +172,9 @@ async function loadCalendar() {
 $('cal-form').onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const packages = Object.fromEntries(Object.keys(SERVICES).map((key, i) => { const [days, friday] = $('packages').children[i].querySelectorAll('input'); return [key, { days: Number(days.value), friday: friday.checked }]; }));
+    const packages = Object.fromEntries(Object.keys(SERVICES).map((key, i) => [key, Object.fromEntries([...$('packages').children[i].querySelectorAll('input')].map(f => [f.name, f.type === 'checkbox' ? f.checked : Number(f.value)]))]));
     await api('admin/calendar', 'PUT', { weekdays: [...$('weekdays').querySelectorAll('input:checked')].map(i => Number(i.value)), perDay: Number($('perDay').value), noticeDays: Number($('noticeDays').value),
-      fridayFrom: $('fridayFrom').value, holidays: $('holidays').checked, workdays: $('workdays').checked, packages });
+      fridayFrom: $('fridayFrom').value, holidays: $('holidays').checked, packages });
     await loadCalendar();
     say('Zapisane.');
     scrollTo(0, 0);
