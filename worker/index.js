@@ -167,8 +167,7 @@ export default {
 
   async scheduled(event, env) {
     if (event.cron === MONDAY) {
-      const week = await weekNotice(env);
-      if (week) await notifyOwner(env, week);
+      await notifyOwner(env, await weekNotice(env));
       return;
     }
     const now = Math.floor(Date.now() / 1000);

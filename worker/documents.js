@@ -110,14 +110,13 @@ export async function eveningNotice(env) {
   if (!lines.length) return null;
   return { title: jobs.results.length ? 'Jutro masz zlecenie' : 'Przypomnij klientowi o przeglądzie', body: lines.join('\n'), url: '/panel/' };
 }
-// Monday morning: the jobs of this week and what to buy
+// Monday morning: the jobs of this week and what to buy. Always sent, so silence means that something is broken.
 export async function weekNotice(env) {
   const [jobs, buy] = await env.DB.batch([
     env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'planned' AND date BETWEEN ? AND ?").bind(berlinDate(), berlinDate(6)),
     env.DB.prepare('SELECT name FROM stock WHERE remind = 1 AND qty <= min_qty ORDER BY name COLLATE NOCASE')
   ]);
   const n = jobs.results[0].n, names = buy.results.map(s => s.name), more = names.length - 6;
-  if (!n && !names.length) return null;
   return { title: 'Przegląd tygodnia', url: '/panel/#stock', body: `Zlecenia w tym tygodniu: ${n}.\n${names.length ? `Do kupienia (${names.length}): ${names.slice(0, 6).join(', ')}${more > 0 ? ` i jeszcze ${more}` : ''}` : 'Nic nie trzeba dokupić.'}` };
 }
 // Photos show the car and its number plate, so they are not kept longer than two years
