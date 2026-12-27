@@ -41,7 +41,7 @@
 
         <!-- Lets the browser show the panel's notifications under this app's name -->
         <service
-            android:name="com.google.androidbrowserhelper.trusted.DelegationService"
+            android:name=".PanelNotificationService"
             android:enabled="true"
             android:exported="true">
             <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/notification" />

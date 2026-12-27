@@ -1,5 +1,5 @@
 // Network first: visitors always get the current page, the cache is only used offline.
-const CACHE = 'site-v3';
+const CACHE = 'site-v4';
 const FILES = ['/', '/impressum.html', '/datenschutz.html', '/legal.css', '/fonts/fonts.css', '/icons/icon.svg',
   '/fonts/montserrat-latin-wght-normal.woff2', '/fonts/montserrat-latin-ext-wght-normal.woff2',
   '/fonts/cormorant-garamond-latin-300-normal.woff2', '/fonts/cormorant-garamond-latin-ext-300-normal.woff2'];
@@ -32,10 +32,21 @@ self.addEventListener('push', e => {
     n?.title || 'Detailing Panel', { body: n?.body || 'Masz nowe powiadomienie w panelu.', icon: '/icons/icon-192.png', badge: '/icons/badge.png', data: n?.url || '/panel/' })));
 });
 
+// Asks an open page whether it runs as an installed app
+const isApp = client => new Promise(resolve => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = e => resolve(e.data === true);
+  setTimeout(resolve, 500, false);
+  client.postMessage('is-app', [port2]);
+});
+
+// Opens the panel in the app. A panel left open in a browser tab is not used.
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(list => {
-    const open = list.find(c => new URL(c.url).pathname.startsWith('/panel'));
-    return open ? open.focus() : self.clients.openWindow(e.notification.data);
-  }));
+  e.waitUntil((async () => {
+    const panels = (await self.clients.matchAll({ type: 'window' })).filter(c => new URL(c.url).pathname.startsWith('/panel'));
+    const apps = await Promise.all(panels.map(isApp));
+    const app = panels[apps.indexOf(true)];
+    return app ? app.focus() : self.clients.openWindow(e.notification.data);
+  })());
 });

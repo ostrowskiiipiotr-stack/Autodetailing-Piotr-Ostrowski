@@ -226,5 +226,9 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !$('app').hidden && !$('bookings').hidden) run(null, loadBookings);
 });
 
-if (pushReady) navigator.serviceWorker.register('/sw.js');
+if (pushReady) {
+  navigator.serviceWorker.register('/sw.js');
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'is-app') e.ports[0].postMessage(installed()); });
+  navigator.serviceWorker.startMessages();
+}
 run(null, async () => { (await api('auth/session')).signedIn ? await showApp() : showLogin(); }, $('login-msg')).then(() => { if ($('app').hidden) $('login').hidden = false; });
