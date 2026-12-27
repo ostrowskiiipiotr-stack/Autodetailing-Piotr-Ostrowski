@@ -47,5 +47,14 @@ input[type=number] { width: 88px; }
 .plain button { min-height: 48px; padding: 0 8px; background: none; border: none; color: var(--red); font: 500 15px 'Montserrat', sans-serif; cursor: pointer; }
 details { margin-top: 28px; }
 summary { min-height: 48px; padding: 12px 0; font-weight: 500; cursor: pointer; }
+.hint { margin-top: 20px; color: var(--mid); font-size: 15px; }
+@media (min-width: 1000px) {
+  main { max-width: 1120px; }
+  .tabs { margin: 0; }
+  .tabs button { flex: none; padding: 0 28px; }
+  #bookings, #bookings details[open] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  #bookings h2, #bookings .empty, #bookings details, #bookings summary { grid-column: 1 / -1; }
+  #calendar, #settings, #login { max-width: 640px; }
+}
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :focus-visible, .days input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }

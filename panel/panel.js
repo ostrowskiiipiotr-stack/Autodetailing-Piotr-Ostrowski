@@ -53,6 +53,7 @@ function showLogin() {
     $('login-title').textContent = 'Włącz logowanie';
     $('login-text').textContent = 'Zapisz klucz na tym telefonie. Potem zalogujesz się odciskiem palca, twarzą albo blokadą ekranu.';
     $('login-btn').textContent = 'Utwórz klucz';
+    $('login-hint').hidden = true;
   }
 }
 async function register(code) {
@@ -65,6 +66,10 @@ $('login-btn').onclick = e => run(e.target, async () => {
     await register(setupCode);
     setupCode = undefined;
     history.replaceState(null, '', location.pathname);
+    $('login-title').textContent = 'Zaloguj się';
+    $('login-text').textContent = 'Użyj odcisku palca, twarzy albo blokady ekranu.';
+    $('login-btn').textContent = 'Zaloguj';
+    $('login-hint').hidden = false;
   } else {
     const options = PublicKeyCredential.parseRequestOptionsFromJSON(await api('auth/login-options', 'POST'));
     const credential = await navigator.credentials.get({ publicKey: options });
@@ -184,6 +189,25 @@ $('push-test').onclick = e => run(e.target, async () => {
   const { sent } = await api('admin/push-test', 'POST');
   say(sent ? 'Wysłane. Powiadomienie pojawi się za chwilę.' : 'Nie udało się wysłać. Wyłącz i włącz powiadomienia.', !sent);
 });
+
+/* Installing as an app */
+let installPrompt = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function showInstall() {
+  $('install-btn').hidden = $('install-top').hidden = !installPrompt || installed();
+  $('install-text').textContent = installed() ? 'Panel jest zainstalowany i działa jako aplikacja.' :
+    installPrompt ? 'Zainstaluj panel, żeby otwierać go ikoną jak zwykłą aplikację.' :
+    'Otwórz menu przeglądarki i wybierz „Zainstaluj” albo „Dodaj do ekranu głównego”. Na laptopie użyj Chrome lub Edge.';
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; showInstall(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; showInstall(); say('Aplikacja zainstalowana. Otworzysz ją ikoną Panel.'); });
+$('install-btn').onclick = $('install-top').onclick = async () => {
+  const prompt = installPrompt;
+  installPrompt = null; // The browser allows each prompt only once
+  await prompt.prompt();
+  showInstall();
+};
+showInstall();
 
 /* Views */
 const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: loadPush };

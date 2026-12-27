@@ -13,12 +13,13 @@
 <link rel="stylesheet" href="/panel/panel.css">
 </head>
 <body>
-<header class="top"><img src="/icons/logo-light.svg" alt=""><h1>Panel</h1><button id="logout" class="link" hidden>Wyloguj</button></header>
+<header class="top"><img src="/icons/logo-light.svg" alt=""><h1>Panel</h1><button id="install-top" class="link" hidden>Zainstaluj</button><button id="logout" class="link" hidden>Wyloguj</button></header>
 <main>
 <section id="login" hidden>
 <h2 id="login-title">Zaloguj się</h2>
 <p id="login-text">Użyj odcisku palca, twarzy albo blokady ekranu.</p>
 <button id="login-btn" class="primary">Zaloguj</button>
+<p id="login-hint" class="hint">Pierwszy raz na laptopie? Kliknij Zaloguj, wybierz w oknie przeglądarki telefon i zeskanuj nim kod QR. Na obu urządzeniach włącz Bluetooth.</p>
 <p id="login-msg" class="msg" role="alert"></p>
 </section>
 <div id="app" hidden>
@@ -43,6 +44,9 @@
 <ul id="blocked" class="plain"></ul>
 </section>
 <section id="settings" hidden>
+<h2>Aplikacja</h2>
+<p id="install-text"></p>
+<button id="install-btn" class="primary" hidden>Zainstaluj aplikację</button>
 <h2>Powiadomienia</h2>
 <p id="push-text"></p>
 <div class="actions"><button id="push-btn" class="primary"></button><button id="push-test" class="secondary" hidden>Wyślij próbne</button></div>

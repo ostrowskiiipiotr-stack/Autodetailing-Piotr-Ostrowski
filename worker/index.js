@@ -132,7 +132,12 @@ const page = (request, env, path) => env.ASSETS.fetch(new Request(new URL(path, 
 
 export default {
   async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url), { pathname } = url;
+    // One address for everyone: the owner's passkey works for a single hostname
+    if (url.hostname.startsWith('www.')) {
+      url.hostname = url.hostname.slice(4);
+      return Response.redirect(url, 301);
+    }
     if (pathname.startsWith('/api/')) {
       try {
         return await api(request, env, ctx);
