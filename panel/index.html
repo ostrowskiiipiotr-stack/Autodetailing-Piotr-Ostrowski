@@ -42,10 +42,29 @@
 </section>
 <section id="more" hidden>
 <ul class="menu">
+<li><button data-open="finance">Zyski i koszty</button></li>
+<li><button data-open="stock">Magazyn</button></li>
 <li><button data-open="invoices">Rachunki</button></li>
 <li><button data-open="calendar">Kalendarz</button></li>
 <li><button data-open="settings">Ustawienia</button></li>
 </ul>
+</section>
+<section id="finance" hidden>
+<h2>Zyski i koszty</h2>
+<label class="row">Rok <select id="year"></select></label>
+<dl id="money-sums" class="sums"></dl>
+<p id="money-open"></p>
+<div class="actions"><button id="cost-new" class="primary">Dodaj koszt</button><button id="export" class="secondary">Plik dla doradcy podatkowego</button></div>
+<table id="months" class="months"><caption>Miesiące</caption><thead><tr><th></th><th>Przychody</th><th>Koszty</th><th>Zysk</th></tr></thead><tbody id="month-rows"></tbody></table>
+<h2 id="cats-title">Na co idą pieniądze</h2>
+<ul id="cats" class="bars"></ul>
+<h2>Koszty</h2>
+<ul id="cost-list" class="menu"></ul>
+<p class="hint">Przychód liczy się w dniu, w którym zaznaczysz rachunek jako zapłacony. Zysk jest przed podatkiem.</p>
+</section>
+<section id="stock" hidden>
+<div class="actions top-actions"><button id="stock-new" class="primary">Nowy produkt</button></div>
+<div id="stock-list" class="cards"></div>
 </section>
 <section id="invoices" hidden>
 <h2>Rachunki</h2>
@@ -114,8 +133,30 @@
 <label>Notatka dla Ciebie<textarea name="note" rows="3" maxlength="500"></textarea></label>
 <div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="client-delete" class="danger">Usuń</button></div>
 </form></dialog>
+<dialog id="cost-dialog" aria-labelledby="cost-title"><form class="fields" method="dialog">
+<h2 id="cost-title"></h2>
+<p id="cost-msg" class="msg" role="alert"></p>
+<label>Co kupiłeś lub zapłaciłeś<input id="cost-text" maxlength="200" required></label>
+<label>Kwota €<input id="cost-amount" inputmode="decimal" required></label>
+<label>Data<input id="cost-date" type="date" required></label>
+<label>Rodzaj<select id="cost-category"></select></label>
+<label>Magazyn<select id="cost-stock"></select></label>
+<label>Ile dodać do magazynu<input id="cost-qty" inputmode="decimal"></label>
+<div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="cost-delete" class="danger">Usuń</button></div>
+</form></dialog>
+<dialog id="stock-dialog" aria-labelledby="stock-title"><form class="fields" method="dialog">
+<h2 id="stock-title"></h2>
+<p id="stock-msg" class="msg" role="alert"></p>
+<label>Nazwa<input id="stock-name" maxlength="80" required placeholder="np. szampon, mikrofibry"></label>
+<label>Jednostka<select id="stock-unit"><option value="Stk">sztuki</option><option value="L">litry</option><option value="ml">mililitry</option><option value="kg">kilogramy</option></select></label>
+<label>Ile masz teraz<input id="stock-qty" inputmode="decimal" required></label>
+<label>Ostrzegaj, gdy zostanie<input id="stock-min" inputmode="decimal" required></label>
+<label>Notatka (np. sklep, link)<input id="stock-note" maxlength="300"></label>
+<div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="stock-delete" class="danger">Usuń</button></div>
+</form></dialog>
 <datalist id="services"><option>Innenreinigung<option>Außenpflege<option>Komplettaufbereitung<option>Keramikversiegelung<option>One-Step-Politur<option>Zweistufige Politur<option>Mehrstufige Politur<option>Lederpflege<option>Ozonbehandlung<option>Anfahrt</datalist>
 <script src="/panel/panel.js"></script>
 <script src="/panel/jobs.js"></script>
+<script src="/panel/finance.js"></script>
 </body>
 </html>

@@ -54,6 +54,23 @@ dialog::backdrop { background: rgba(26, 26, 26, 0.6); }
 .menu button, .menu a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; padding: 12px 18px; background: var(--card); border: none; border-bottom: 1px solid var(--line); color: var(--ink); font: 500 16px/1.4 'Montserrat', sans-serif; text-align: left; text-decoration: none; cursor: pointer; }
 .menu .price { white-space: nowrap; }
 .menu .meta { font-weight: 400; }
+tr :is(th, td) { font-variant-numeric: tabular-nums; }
+.sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.sums div { padding: 14px 16px; background: var(--card); }
+.sums dt { color: var(--mid); font-size: 15px; }
+.sums dd { font-size: 20px; font-weight: 600; white-space: nowrap; }
+.months { width: 100%; margin-top: 28px; border-collapse: collapse; font-size: 14px; }
+.months caption { margin-bottom: 8px; font-size: 20px; font-weight: 600; text-align: left; }
+.months th, .months td { padding: 10px 0 10px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-weight: 400; }
+.months th:first-child { padding-left: 0; text-align: left; }
+.months thead th { color: var(--mid); font-size: 13px; }
+.months td:last-child { font-weight: 600; }
+.bars { list-style: none; }
+.bars li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-bottom: 12px; }
+.bars i { flex: none; height: 6px; margin-top: 4px; background: var(--gold); }
+.bars li::after { content: ''; flex-basis: 100%; order: 1; }
+.bars i { order: 2; }
+.menu br + .meta { font-weight: 400; }
 .state { font-weight: 500; }
 .due { color: var(--gold); }
 input:not([type=checkbox]), select, textarea { min-height: 48px; padding: 10px 12px; background: var(--card); border: 1px solid var(--edge); border-radius: 0; color: var(--ink); font: 400 16px 'Montserrat', sans-serif; }
@@ -74,7 +91,7 @@ summary { min-height: 48px; padding: 12px 0; font-weight: 500; cursor: pointer; 
   .tabs button { flex: none; padding: 0 28px; }
   #bookings, #bookings details[open], .cards, .cards details[open] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
   #bookings h2, #bookings .empty, #bookings details, #bookings summary, .cards h2, .cards .empty, .cards details, .cards summary { grid-column: 1 / -1; }
-  #calendar, #settings, #login, #more, #invoices { max-width: 640px; }
+  #calendar, #settings, #login, #more, #invoices, #finance { max-width: 640px; }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :focus-visible, .days input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }

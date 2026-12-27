@@ -1,4 +1,5 @@
 import { authRoute, session } from './auth.js';
+import { financeRoute } from './finance.js';
 import { jobsRoute } from './jobs.js';
 import { isPushEndpoint, notifyOwner, vapidPublicKey } from './push.js';
 import { HttpError, json, addDays, berlinDate, getSetting, isDate, putSetting } from './util.js';
@@ -107,6 +108,7 @@ async function adminRoute(path, request, env, body) {
   }
   if (path === 'notice' && method === 'GET') return json(await getSetting(env, 'notice', null));
   if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
+  if (/^(finance|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
   throw new HttpError(404, 'not_found');
 }
 
