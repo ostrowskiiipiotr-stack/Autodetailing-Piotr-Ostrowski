@@ -15,10 +15,11 @@ async function loadDetail() {
   if (!detailId) return openTab('jobs');
   const [d, s] = await Promise.all([api('admin/job/' + detailId), api('admin/stock')]);
   detail = d;
+  tax = d.tax;
   stock = s.stock;
   const j = d.job;
   $('detail-title').textContent = [j.car, j.plate].filter(Boolean).join(', ');
-  $('detail-meta').textContent = [longDay(j.date) + (j.time ? ', ' + j.time : ''), j.company || j.name, serviceNames(j.items)].join(' · ');
+  $('detail-meta').textContent = [daySpan(j.date, j.days) + (j.time ? ', ' + j.time : ''), j.company || j.name, serviceNames(j.items)].join(' · ');
   $('detail-hours').value = j.hours ? plain(j.hours) : '';
   $('detail-hall').value = plain(j.hall / 100);
   $('detail-other').value = j.other ? plain(j.other / 100) : '';
@@ -33,7 +34,7 @@ async function loadDetail() {
 /* Costs and profit */
 function showProfit() {
   const material = detail.use.reduce((n, u) => n + u.cost, 0), j = detail.job, profit = jobProfit(j, material);
-  $('detail-sums').replaceChildren(...[['Cena', euro(jobTotal(j))], ['Chemia', euro(material)], ['Zysk', euro(profit), hourly(profit, j.hours)]]
+  $('detail-sums').replaceChildren(...[['Cena', euro(jobTotal(j))], ['Chemia', euro(material)], ['Zysk', euro(profit)], [`Po podatku (${tax}%)`, euro(afterTax(profit)), hourly(afterTax(profit), j.hours)]]
     .map(([k, v, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }), more ? el('dd', { className: 'was', textContent: more }) : null)));
 }
 $('detail-costs').onsubmit = e => {

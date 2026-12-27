@@ -12,9 +12,11 @@ let stock = [], money = null, year = new Date().getFullYear();
 async function loadFinance() {
   money = await api('admin/finance/' + year);
   const { income, costs, open, years } = money, isum = total(income), csum = total(costs);
+  tax = money.tax;
+  $('tax').value = tax;
   $('year').replaceChildren(...years.map(y => el('option', { value: y, textContent: y, selected: y === year })));
   $('year').parentElement.hidden = years.length < 2;
-  $('money-sums').replaceChildren(...[['Przychody', isum], ['Koszty', csum], ['Zysk', isum - csum]].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: euro(v) }))));
+  $('money-sums').replaceChildren(...[['Przychody', isum], ['Koszty', csum], ['Zysk', isum - csum], [`Podatek (${tax}%)`, isum - csum - afterTax(isum - csum)], ['Zostaje', afterTax(isum - csum)]].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: euro(v) }))));
   $('money-open').textContent = open.n ? `Na zapłatę czeka jeszcze ${euro(open.total)} (rachunki: ${open.n}).` : '';
   const used = MONTHS.map((name, m) => {
     const inMonth = list => total(list.filter(i => Number(i.date.slice(5, 7)) === m + 1));
@@ -29,6 +31,7 @@ async function loadFinance() {
     el('span', {}, c.text, el('br'), el('span', { className: 'meta', textContent: day(c.date) + ' · ' + CATEGORIES[c.category] })), el('span', { className: 'price', textContent: euro(c.amount) })))) : [el('li', { className: 'empty', textContent: 'Nie ma jeszcze kosztów w tym roku.' })]));
   $('export').hidden = !income.length && !costs.length;
 }
+$('tax-form').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await api('admin/tax', 'PUT', { percent: Number($('tax').value) }); await loadFinance(); say('Zapisane.'); }); };
 $('year').onchange = () => { year = Number($('year').value); run(null, loadFinance); };
 // A German spreadsheet file for the tax adviser. A leading ' keeps typed text from running as a formula.
 $('export').onclick = () => {

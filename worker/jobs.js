@@ -1,4 +1,5 @@
 // Clients, jobs and invoices for the owner's panel. Amounts are whole cents.
+import { taxPercent } from './finance.js';
 import { HttpError, json, berlinDate, getSetting, isDate, putSetting } from './util.js';
 
 // Item texts end up on the German invoice
@@ -45,26 +46,26 @@ async function jobFromBooking(env, bookingId) {
     client = crypto.randomUUID();
     steps.push(insertClient(env, client, { ...Object.fromEntries(Object.keys(CLIENT).map(k => [k, ''])), name: b.name, phone: b.phone, email: b.email }));
   }
-  steps.push(env.DB.prepare('INSERT INTO jobs (id, created_at, updated_at, client_id, booking_id, date, car, items, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, now(), now(), client, b.id, b.date, b.car, JSON.stringify([{ text: SERVICES[b.service], qty: 1, price: 0 }]), b.note));
+  steps.push(env.DB.prepare('INSERT INTO jobs (id, created_at, updated_at, client_id, booking_id, date, days, car, items, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, now(), now(), client, b.id, b.date, b.days, b.car, JSON.stringify([{ text: SERVICES[b.service], qty: 1, price: 0 }]), b.note));
   await env.DB.batch(steps);
   return id;
 }
 
 async function saveJob(env, id, body) {
-  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned' };
+  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), days: Number.isInteger(body.days) && body.days >= 1 && body.days <= 31 ? body.days : 1, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned' };
   if (!isDate(j.date) || !j.car || !['planned', 'done'].includes(j.status)) throw invalid();
   if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(j.client).first())) throw invalid();
-  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.status, now()];
+  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.days, j.status, now()];
   if (!id) {
     id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
+    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, days, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
     return id;
   }
   const old = await env.DB.prepare('SELECT booking_id FROM jobs WHERE id = ?').bind(id).first();
   if (!old) throw new HttpError(404, 'not_found');
   await env.DB.batch([
-    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
+    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, days = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
     env.DB.prepare("UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status IN ('confirmed', 'done')").bind(j.status === 'done' ? 'done' : 'confirmed', now(), old.booking_id)
   ]);
   return id;
@@ -142,7 +143,7 @@ export async function jobsRoute(path, method, env, body) {
       const { results } = await env.DB.prepare(`SELECT j.*, c.name AS client_name, c.company AS client_company, c.phone, i.id AS invoice_id, i.number AS invoice_number, i.total AS invoice_total, i.paid_at,
         (SELECT COALESCE(SUM(cost), 0) FROM job_use WHERE job_id = j.id) AS material
         FROM jobs j JOIN clients c ON c.id = j.client_id LEFT JOIN invoices i ON i.job_id = j.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL ORDER BY j.date DESC, j.created_at DESC LIMIT 500`).all();
-      return json({ jobs: results.map(j => ({ ...j, items: JSON.parse(j.items), warranty: !!j.warranty })), today: berlinDate() });
+      return json({ jobs: results.map(j => ({ ...j, items: JSON.parse(j.items), warranty: !!j.warranty })), tax: await taxPercent(env), today: berlinDate() });
     }
     if (!id && method === 'POST') return json({ id: body.booking_id ? await jobFromBooking(env, String(body.booking_id)) : await saveJob(env, null, body) }, 201);
     if (id && method === 'PUT') return json({ id: await saveJob(env, id, body) });

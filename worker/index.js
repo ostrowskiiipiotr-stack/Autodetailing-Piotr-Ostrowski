@@ -1,34 +1,18 @@
 import { authRoute, session } from './auth.js';
+import { availability, calendarRoute, googleBroken, stillFree } from './calendar.js';
 import { deleteOldPhotos, documentsRoute, eveningNotice, weekNotice } from './documents.js';
 import { financeRoute } from './finance.js';
 import { jobsRoute } from './jobs.js';
 import { isPushEndpoint, notifyOwner, vapidPublicKey } from './push.js';
 import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
-import { HttpError, json, addDays, berlinDate, getSetting, isDate, putSetting } from './util.js';
+import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
 
-const DAYS_AHEAD = 60;
-const DEFAULTS = { weekdays: [1, 2, 3, 4, 5, 6, 0], perDay: 1, noticeDays: 1 };
 const SERVICES = {
   interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna',
   onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe'
 };
 const DAYTIMES = ['', 'morning', 'afternoon'];
 const showDate = d => d.split('-').reverse().join('.');
-
-async function freeDays(env) {
-  const cfg = { ...DEFAULTS, ...(await getSetting(env, 'calendar', {})) };
-  const from = berlinDate(cfg.noticeDays), to = berlinDate(DAYS_AHEAD);
-  const [booked, blocked] = await env.DB.batch([
-    env.DB.prepare("SELECT date, COUNT(*) AS n FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('new', 'confirmed') GROUP BY date").bind(from, to),
-    env.DB.prepare('SELECT date FROM blocked_days WHERE date BETWEEN ? AND ?').bind(from, to)
-  ]);
-  const count = new Map(booked.results.map(r => [r.date, r.n])), closed = new Set(blocked.results.map(r => r.date));
-  const days = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    if (cfg.weekdays.includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !closed.has(d) && (count.get(d) || 0) < cfg.perDay) days.push(d);
-  }
-  return { days, perDay: cfg.perDay };
-}
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
@@ -46,18 +30,18 @@ async function createBooking(request, env, ctx, body) {
   };
   if (!Object.hasOwn(SERVICES, b.service) || b.size === null || b.cond === null || !isDate(b.date)) throw new HttpError(400, 'invalid');
   if (!b.name || !b.car || b.phone.replace(/\D/g, '').length < 6 || (b.email && !/^\S+@\S+\.\S+$/.test(b.email))) throw new HttpError(400, 'invalid');
-  const { days, perDay } = await freeDays(env);
-  if (!days.includes(b.date)) throw new HttpError(409, 'day_taken');
+  const free = await availability(env, true), { days, dates } = free.services[b.service];
+  if (!dates.includes(b.date)) throw new HttpError(409, 'day_taken');
+  if (free.afternoon.includes(b.date)) b.daytime = 'afternoon';
 
   const id = crypto.randomUUID(), at = new Date().toISOString();
-  // The count is part of the insert, so two people cannot take the last place at the same time
-  const done = await env.DB.prepare(`INSERT INTO bookings (id, created_at, updated_at, date, daytime, lang, service, size, cond, price_low, price_high, car, note, name, phone, email)
-    SELECT ?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
-    WHERE (SELECT COUNT(*) FROM bookings WHERE date = ?3 AND status IN ('new', 'confirmed')) < ?16`)
-    .bind(id, at, b.date, b.daytime, b.lang, b.service, b.size, b.cond, b.low, b.high, b.car, b.note, b.name, b.phone, b.email, perDay).run();
+  const done = await env.DB.prepare(`INSERT INTO bookings (id, created_at, updated_at, date, daytime, lang, service, size, cond, price_low, price_high, car, note, name, phone, email, days)
+    SELECT ?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16
+    WHERE ${stillFree('?3', '?16', '?17')}`)
+    .bind(id, at, b.date, b.daytime, b.lang, b.service, b.size, b.cond, b.low, b.high, b.car, b.note, b.name, b.phone, b.email, days, free.perDay).run();
   if (!done.meta.changes) throw new HttpError(409, 'day_taken');
   ctx.waitUntil(countBooking(env));
-  ctx.waitUntil(notifyOwner(env, { title: `Nowa rezerwacja: ${showDate(b.date)}`, body: `${b.name}, ${b.car}\n${SERVICES[b.service]}`, url: '/panel/' }));
+  ctx.waitUntil(notifyOwner(env, { title: `Nowa rezerwacja: ${showDate(b.date)}${days > 1 ? ` (${days} dni)` : ''}`, body: `${b.name}, ${b.car}\n${SERVICES[b.service]}`, url: '/panel/' }));
   return json({ ok: true }, 201);
 }
 
@@ -80,22 +64,7 @@ async function adminRoute(path, request, env, body) {
     await env.DB.prepare('DELETE FROM bookings WHERE id = ?').bind(id).run();
     return json({ ok: true });
   }
-  if (path === 'calendar' && method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT date FROM blocked_days WHERE date >= ? ORDER BY date').bind(berlinDate()).all();
-    return json({ ...DEFAULTS, ...(await getSetting(env, 'calendar', {})), blocked: results.map(r => r.date) });
-  }
-  if (path === 'calendar' && method === 'PUT') {
-    const weekdays = Array.isArray(body.weekdays) ? [...new Set(body.weekdays)].filter(d => int(d, 6) !== null) : null;
-    const perDay = int(body.perDay, 10), noticeDays = int(body.noticeDays, 30);
-    if (!weekdays || !perDay || noticeDays === null) throw new HttpError(400, 'invalid');
-    await putSetting(env, 'calendar', { weekdays, perDay, noticeDays });
-    return json({ ok: true });
-  }
-  if (path === 'blocked' && (method === 'POST' || method === 'DELETE')) {
-    if (!isDate(body.date)) throw new HttpError(400, 'invalid');
-    await env.DB.prepare(method === 'POST' ? 'INSERT OR IGNORE INTO blocked_days (date) VALUES (?)' : 'DELETE FROM blocked_days WHERE date = ?').bind(body.date).run();
-    return json({ ok: true });
-  }
+  if (/^(calendar|blocked|extra|google)$/.test(path)) return calendarRoute(path, method, env, body);
   if (path === 'push' && method === 'GET') return json({ key: await vapidPublicKey(env) });
   if (path === 'push' && method === 'POST') {
     if (!isPushEndpoint(body.endpoint)) throw new HttpError(400, 'invalid');
@@ -111,7 +80,7 @@ async function adminRoute(path, request, env, body) {
   }
   if (path === 'notice' && method === 'GET') return json(await getSetting(env, 'notice', null));
   if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
-  if (/^(finance|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
+  if (/^(finance|tax|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
   if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
   if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');
@@ -126,7 +95,10 @@ async function api(request, env, ctx) {
     body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') throw new HttpError(400, 'invalid');
   }
-  if (path === 'availability' && request.method === 'GET') return json({ days: (await freeDays(env)).days });
+  if (path === 'availability' && request.method === 'GET') {
+    const { services, afternoon, fridayFrom } = await availability(env);
+    return json({ services, afternoon, fridayFrom });
+  }
   if (path === 'bookings' && request.method === 'POST') return createBooking(request, env, ctx, body);
   if (path === 'visit' && request.method === 'POST') return countVisit(request, env, body);
   if (path === 'auth/session' && request.method === 'GET') return json({ signedIn: !!(await session(request, env)) });
@@ -176,12 +148,13 @@ export default {
       env.DB.prepare('DELETE FROM challenges WHERE expires_at < ?').bind(now),
       env.DB.prepare('DELETE FROM setup_codes WHERE expires_at < ?').bind(now),
       env.DB.prepare('DELETE FROM blocked_days WHERE date < ?').bind(berlinDate(-1)),
+      env.DB.prepare('DELETE FROM extra_days WHERE date < ?').bind(berlinDate(-1)),
       // Requests that did not become a job are not kept
       env.DB.prepare("DELETE FROM bookings WHERE status IN ('new', 'cancelled') AND date < ?").bind(berlinDate(-30))
     ]);
     await cleanStats(env);
     await deleteOldPhotos(env);
-    const notice = await eveningNotice(env);
+    const notice = await eveningNotice(env, await googleBroken(env));
     if (notice) await notifyOwner(env, notice);
   }
 };

@@ -80,13 +80,15 @@
 <label class="row">Rok <select id="year"></select></label>
 <dl id="money-sums" class="sums"></dl>
 <p id="money-open"></p>
+<form id="tax-form" class="inline"><label>Podatek od zysku (%)<input id="tax" type="number" min="0" max="60" inputmode="numeric" required></label><button class="secondary">Zapisz</button></form>
+<p class="hint">To szacunek, ile odłożyć. Dokładny podatek zależy też od Twojej wypłaty z umowy o pracę i wyjdzie w rocznym rozliczeniu.</p>
 <div class="actions"><button id="cost-new" class="primary">Dodaj koszt</button><button id="export" class="secondary">Plik dla doradcy podatkowego</button></div>
 <table id="months" class="months"><caption>Miesiące</caption><thead><tr><th></th><th>Przychody</th><th>Koszty</th><th>Zysk</th></tr></thead><tbody id="month-rows"></tbody></table>
 <h2 id="cats-title">Na co idą pieniądze</h2>
 <ul id="cats" class="bars"></ul>
 <h2>Koszty</h2>
 <ul id="cost-list" class="menu"></ul>
-<p class="hint">Przychód liczy się w dniu, w którym zaznaczysz rachunek jako zapłacony. Zysk jest przed podatkiem.</p>
+<p class="hint">Przychód liczy się w dniu, w którym zaznaczysz rachunek jako zapłacony. Zysk w miesiącach jest przed podatkiem.</p>
 </section>
 <section id="stock" hidden>
 <div class="actions top-actions"><button id="stock-new" class="primary">Nowy produkt</button></div>
@@ -122,13 +124,30 @@
 <h2>Kiedy przyjmujesz auta</h2>
 <form id="cal-form">
 <fieldset><legend>Dni tygodnia</legend><div id="weekdays" class="days"></div></fieldset>
+<label class="row">W piątek od godziny <input id="fridayFrom" type="time" required></label>
+<label class="check row"><span>Przyjmuję też w święta</span><input id="holidays" type="checkbox"></label>
 <label class="row">Ile aut dziennie <input id="perDay" type="number" min="1" max="10" inputmode="numeric"></label>
 <label class="row">Najwcześniej za ile dni <input id="noticeDays" type="number" min="0" max="30" inputmode="numeric"></label>
+<h2>Ile dni zajmuje pakiet</h2>
+<div id="packages"></div>
+<label class="check row"><span>Auto może stać u mnie także w dni, kiedy jestem w pracy</span><input id="workdays" type="checkbox"></label>
+<p class="hint">Bez tego pakiet na 4 dni da się zarezerwować tylko w długi weekend albo na urlopie.</p>
 <button class="primary">Zapisz</button>
 </form>
-<h2>Dni wolne</h2>
+<h2>Kalendarz Google</h2>
+<p id="google-text"></p>
+<form id="google-form" class="fields">
+<ol class="steps"><li>Na komputerze otwórz calendar.google.com i kliknij koło zębate, potem Ustawienia.</li><li>Po lewej kliknij nazwę swojego kalendarza, potem „Integracja kalendarza”.</li><li>Skopiuj „Tajny adres w formacie iCal” i wklej go tutaj.</li></ol>
+<label>Tajny adres iCal<input id="google-url" type="url" autocomplete="off" required></label>
+<button class="primary">Połącz</button></form>
+<button id="google-off" class="danger" hidden>Odłącz kalendarz</button>
+<h2>Dodatkowe wolne dni</h2>
+<p>Na przykład urlop. W te dni klienci mogą rezerwować, nawet jeśli to dzień roboczy.</p>
+<form id="extra-form" class="inline"><label>Od<input name="date" type="date" required></label><label>Do<input name="to" type="date"></label><button class="secondary">Dodaj</button></form>
+<ul id="extra" class="plain"></ul>
+<h2>Dni zajęte</h2>
 <p>W te dni klienci nie zarezerwują terminu.</p>
-<form id="block-form" class="inline"><label for="block-date" class="sr">Dzień wolny</label><input id="block-date" type="date" required><button class="secondary">Dodaj</button></form>
+<form id="block-form" class="inline"><label>Od<input name="date" type="date" required></label><label>Do<input name="to" type="date"></label><button class="secondary">Dodaj</button></form>
 <ul id="blocked" class="plain"></ul>
 </section>
 <section id="settings" hidden>
@@ -160,6 +179,7 @@
 <p id="job-msg" class="msg" role="alert"></p>
 <label>Klient<select id="job-client" required></select></label>
 <label>Data<input id="job-date" type="date" required></label>
+<label>Ile dni zajmie<input id="job-days" type="number" min="1" max="31" inputmode="numeric" required></label>
 <label>Godzina przyjazdu (opcjonalnie)<input id="job-time" type="time"></label>
 <label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
 <label>Tablica (opcjonalnie)<input id="job-plate" maxlength="20" autocapitalize="characters"></label>

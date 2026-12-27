@@ -1,6 +1,6 @@
 // Everything that belongs to one job: material used, costs, handover protocol, photos and warranty card.
 import { HttpError, json, addDays, berlinDate, isDate, unb64url } from './util.js';
-import { addStock } from './finance.js';
+import { addStock, taxPercent } from './finance.js';
 
 const PHOTOS_PER_JOB = 16;
 const now = () => new Date().toISOString();
@@ -19,6 +19,7 @@ async function readJob(env, id) {
   const j = job.results[0], p = protocol.results[0];
   if (!j) throw new HttpError(404, 'not_found');
   return {
+    tax: await taxPercent(env),
     job: { ...j, items: JSON.parse(j.items), warranty: JSON.parse(j.warranty || 'null') }, use: use.results, photos: photos.results, today: berlinDate(),
     protocol: { arrival: JSON.parse(p?.arrival || '{}'), arrival_at: p?.arrival_at || null, handover: JSON.parse(p?.handover || '{}'), handover_at: p?.handover_at || null }
   };
@@ -99,7 +100,7 @@ export async function documentsRoute(path, method, env, body) {
 }
 
 // What the owner should know this evening. One notification, because its text is stored only once.
-export async function eveningNotice(env) {
+export async function eveningNotice(env, googleBroken) {
   const tomorrow = berlinDate(1);
   const [jobs, care] = await env.DB.batch([
     env.DB.prepare(`SELECT COALESCE(NULLIF(c.company, ''), c.name) AS name, j.car, j.time FROM jobs j JOIN clients c ON c.id = j.client_id WHERE j.date = ?1 AND j.status = 'planned'
@@ -107,8 +108,9 @@ export async function eveningNotice(env) {
     env.DB.prepare("SELECT COALESCE(NULLIF(c.company, ''), c.name) AS name, j.car FROM jobs j JOIN clients c ON c.id = j.client_id WHERE json_extract(j.warranty, '$.care') = ?").bind(addDays(tomorrow, 6))
   ]);
   const lines = [...jobs.results.map(j => [j.time, `${j.name}, ${j.car}`].filter(Boolean).join(' ')), ...care.results.map(j => `Za tydzień przegląd powłoki: ${j.name}, ${j.car}`)];
+  if (googleBroken) lines.push('Nie mogę odczytać Kalendarza Google. Połącz go ponownie w zakładce Kalendarz, inaczej klienci zobaczą zajęte dni jako wolne.');
   if (!lines.length) return null;
-  return { title: jobs.results.length ? 'Jutro masz zlecenie' : 'Przypomnij klientowi o przeglądzie', body: lines.join('\n'), url: '/panel/' };
+  return { title: jobs.results.length ? 'Jutro masz zlecenie' : !care.results.length ? 'Kalendarz Google nie działa' : 'Przypomnij klientowi o przeglądzie', body: lines.join('\n'), url: '/panel/' };
 }
 // Monday morning: the jobs of this week and what to buy. Always sent, so silence means that something is broken.
 export async function weekNotice(env) {

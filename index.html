@@ -705,6 +705,8 @@ text-align: center;
 #cal-week { margin-bottom: 4px; font-size: 13px; color: var(--mid); }
 #cal-days button { height: 46px; padding: 0; background: #f3f0eb; border: 1px solid #8f8880; color: var(--black); font: 500 15px 'Montserrat', sans-serif; cursor: pointer; }
 #cal-days button:disabled { background: none; border-color: transparent; color: #8f8880; font-weight: 300; text-decoration: line-through; cursor: default; }
+#cal-days button.stay { background: #d9cfbd; border-color: #735829; border-style: dashed; color: var(--black); font-weight: 500; text-decoration: none; opacity: 1; }
+.cal-note { min-height: 48px; margin-top: 12px; font-size: 15px; line-height: 1.5; }
 #cal-days button[aria-pressed="true"] { background: var(--black); border-color: var(--black); color: var(--bg); }
 .trap { position: absolute; left: -9999px; }
 button.btn-primary { border: none; cursor: pointer; }
@@ -1138,7 +1140,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <label class="field" id="f-when"><span data-c="when">Wunschtermin (optional)</span><input id="c-when" type="date"></label>
 <label class="field field-wide"><span data-c="note">Nachricht (optional)</span><textarea id="c-note" rows="3" maxlength="500"></textarea></label>
 <div id="booking" class="field-wide booking" hidden>
-<h3 data-c="bookTitle">Termin anfragen</h3>
+<h3 id="book-title">Termin wählen</h3>
 <div class="cal-head">
 <button type="button" id="cal-prev" aria-label="Vorheriger Monat">‹</button>
 <strong id="cal-month" aria-live="polite"></strong>
@@ -1146,7 +1148,8 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 </div>
 <div id="cal-week" class="cal-row" aria-hidden="true"></div>
 <div id="cal-days" class="cal-row"></div>
-<fieldset class="field"><legend data-c="daytime">Tageszeit</legend><div class="choices" id="c-daytime"></div></fieldset>
+<p id="cal-note" class="cal-note" aria-live="polite"></p>
+<fieldset class="field" id="f-daytime"><legend data-c="daytime">Tageszeit</legend><div class="choices" id="c-daytime"></div></fieldset>
 <div class="calc-fields">
 <label class="field"><span data-c="name">Name</span><input id="c-name" type="text" autocomplete="name" maxlength="80"></label>
 <label class="field"><span data-c="phone">Telefon</span><input id="c-phone" type="tel" autocomplete="tel" maxlength="30"></label>
@@ -1421,7 +1424,7 @@ photos: 'Fotos vom Auto können Sie direkt im Chat oder in der E-Mail anhängen.
 names: { interior: 'Innenreinigung', exterior: 'Außenpflege + Lackschutz', full: 'Komplettaufbereitung', ceramic: 'Keramikversiegelung', onestep: 'Politur One Step', twostage: 'Politur 2 Stufen', multistage: 'Politur mehrstufig' },
 sizes: ['Kleinwagen', 'Limousine / Kombi', 'SUV / Van', 'Transporter / LKW'],
 conds: ['Gepflegt', 'Normal', 'Stark beansprucht'],
-"bookTitle": "Wunschtermin wählen",
+"bookTitle": "Freie Termine: {p}", "stay": "Ihr Auto bleibt {n} Tage bei mir: {a} bis {b}", "length": "Für dieses Paket brauche ich {n} Tage am Stück. Wählen Sie den Tag, an dem Sie das Auto bringen.", "evening": "An diesem Freitag nehme ich Ihr Auto ab {t} Uhr an.", "full": "Für dieses Paket ist gerade kein Termin frei. Schreiben Sie mir per WhatsApp, dann finden wir einen.",
 "daytime": "Tageszeit",
 "name": "Name",
 "phone": "Telefon",
@@ -1439,7 +1442,7 @@ photos: 'Zdjęcia auta możesz dołączyć na czacie albo w mailu.',
 names: { interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna', onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe' },
 sizes: ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'],
 conds: ['Zadbane', 'Normalne', 'Mocno zużyte'],
-"bookTitle": "Wybierz termin",
+"bookTitle": "Wolne terminy: {p}", "stay": "Auto zostaje u mnie {n} dni: od {a} do {b}", "length": "Na ten pakiet potrzebuję {n} dni z rzędu. Wybierz dzień, w którym przywieziesz auto.", "evening": "W ten piątek przyjmę auto od godziny {t}.", "full": "Na ten pakiet nie ma teraz wolnego terminu. Napisz na WhatsAppie, a znajdziemy jakiś.",
 "daytime": "Pora dnia",
 "name": "Imię i nazwisko",
 "phone": "Telefon",
@@ -1457,7 +1460,7 @@ photos: 'You can attach photos of the car in the chat or email.',
 names: { interior: 'Interior detail', exterior: 'Exterior + paint protection', full: 'Full detail', ceramic: 'Ceramic coating', onestep: 'Polishing One Step', twostage: 'Polishing 2 stage', multistage: 'Polishing multi-stage' },
 sizes: ['Small car', 'Saloon / estate', 'SUV / van', 'Commercial van / truck'],
 conds: ['Well kept', 'Normal', 'Heavily used'],
-"bookTitle": "Choose a date",
+"bookTitle": "Available dates: {p}", "stay": "Your car stays with me for {n} days: {a} to {b}", "length": "This package takes {n} days in a row. Choose the day you bring the car.", "evening": "On this Friday I can take your car from {t}.", "full": "There is no free date for this package right now. Message me on WhatsApp and we will find one.",
 "daytime": "Time of day",
 "name": "Name",
 "phone": "Phone",
@@ -1466,7 +1469,7 @@ hello: 'Hi Piotr, I would like a quote:', subject: 'Auto detailing inquiry'
 }
 };
 var calcState = { service: 'interior', size: 1, cond: 1, lang: 'de', daytime: 0, date: '' };
-var freeDays = null, calMonth = '';
+var freeDays = null, booking = null, calMonth = '';
 function byId(id) { return document.getElementById(id); }
 
 function calcRange() {
@@ -1514,6 +1517,37 @@ if (freeDays) renderCalendar();
 updateCalc();
 }
 
+function addDay(iso, n) {
+var d = new Date(iso + 'T12:00:00Z');
+d.setUTCDate(d.getUTCDate() + n);
+return d.toISOString().slice(0, 10);
+}
+// Each package has its own free days, because some need several days in a row
+function showPackageDays() {
+if (!booking) return;
+freeDays = booking.services[calcState.service].dates;
+if (freeDays.indexOf(calcState.date) < 0) calcState.date = '';
+calMonth = (calcState.date || freeDays[0] || new Date().toISOString()).slice(0, 7);
+renderCalendar();
+}
+function renderDayNote() {
+var t = calcText[calcState.lang], n = booking.services[calcState.service].days, day = calcState.date, last = day && addDay(day, n - 1);
+var name = function(iso) { return new Intl.DateTimeFormat(calcState.lang, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z')); };
+var late = booking.afternoon.indexOf(day) >= 0, notes = [];
+if (!freeDays.length) notes.push(t.full);
+else if (n > 1) notes.push((day ? t.stay : t.length).replace('{n}', n).replace('{a}', day && name(day)).replace('{b}', last && name(last)).replace(/\.*$/, '.'));
+if (late) notes.push(t.evening.replace('{t}', booking.fridayFrom));
+byId('cal-note').textContent = notes.join(' ');
+byId('f-daytime').hidden = late || !freeDays.length;
+byId('c-book').hidden = !freeDays.length;
+byId('book-title').textContent = t.bookTitle.replace('{p}', t.names[calcState.service]);
+byId('cal-days').querySelectorAll('button').forEach(function(b) {
+var iso = b.getAttribute('data-day');
+b.setAttribute('aria-pressed', iso === day);
+b.classList.toggle('stay', !!day && iso > day && iso <= last);
+});
+}
+
 // ── BOOKING ── shown only where the booking API answers
 function renderCalendar() {
 var lang = calcState.lang, y = Number(calMonth.slice(0, 4)), m = Number(calMonth.slice(5)) - 1;
@@ -1524,11 +1558,12 @@ var lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, count = new Date(D
 for (var i = 0; i < lead; i++) html += '<span></span>';
 for (var d = 1; d <= count; d++) {
 var iso = calMonth + '-' + String(d).padStart(2, '0');
-html += '<button type="button" data-day="' + iso + '" aria-label="' + name(new Date(Date.UTC(y, m, d)), { weekday: 'long', day: 'numeric', month: 'long' }) + '" aria-pressed="' + (iso === calcState.date) + '"' + (freeDays.indexOf(iso) < 0 ? ' disabled' : '') + '>' + d + '</button>';
+html += '<button type="button" data-day="' + iso + '" aria-label="' + name(new Date(Date.UTC(y, m, d)), { weekday: 'long', day: 'numeric', month: 'long' }) + '" aria-pressed="false"' + (freeDays.indexOf(iso) < 0 ? ' disabled' : '') + '>' + d + '</button>';
 }
 byId('cal-days').innerHTML = html;
 byId('cal-prev').disabled = !freeDays.length || calMonth <= freeDays[0].slice(0, 7);
 byId('cal-next').disabled = !freeDays.length || calMonth >= freeDays[freeDays.length - 1].slice(0, 7);
+renderDayNote();
 }
 
 function moveMonth(n) {
@@ -1539,14 +1574,12 @@ renderCalendar();
 
 function loadDays() {
 return fetch('/api/availability').then(function(r) { return r.ok ? r.json() : null; }).then(function(data) {
-if (!data || !Array.isArray(data.days)) return;
-freeDays = data.days;
-if (freeDays.indexOf(calcState.date) < 0) calcState.date = '';
-if (!calMonth) calMonth = (freeDays[0] || new Date().toISOString()).slice(0, 7);
+if (!data || !data.services) return;
+booking = data;
 byId('booking').hidden = byId('c-book').hidden = byId('c-privacy').hidden = false;
 byId('f-when').hidden = true;
 byId('c-wa').className = 'btn-outline';
-renderCalendar();
+showPackageDays();
 updateCalc();
 }).catch(function() {});
 }
@@ -1564,7 +1597,7 @@ if (!byId('c-email').checkValidity()) return fail('email', byId('c-email'));
 btn.disabled = true;
 btn.textContent = t.sending;
 fetch('/api/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-date: calcState.date, daytime: ['', 'morning', 'afternoon'][calcState.daytime], lang: calcState.lang,
+date: calcState.date, daytime: byId('f-daytime').hidden ? '' : ['', 'morning', 'afternoon'][calcState.daytime], lang: calcState.lang,
 service: calcState.service, size: calcState.size, cond: calcState.cond, low: range ? range[0] : null, high: range ? range[1] : null,
 car: val('c-car'), note: val('c-note'), name: val('c-name'), phone: val('c-phone'), email: val('c-email'), website: byId('c-website').value
 }) }).then(function(r) { return r.ok ? null : r.json().then(function(e) { return e.error; }); }).catch(function() { return 'other'; }).then(function(error) {
@@ -1607,6 +1640,7 @@ calcState.service = service;
 countEvent('calc');
 countEvent('service', service);
 byId('c-service').value = service;
+showPackageDays();
 updateCalc();
 }
 
@@ -1624,12 +1658,15 @@ byId('cal-days').addEventListener('click', function(e) {
 var day = e.target.getAttribute('data-day');
 if (!day) return;
 calcState.date = day;
-byId('cal-days').querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b === e.target); });
+renderDayNote();
 updateCalc();
 });
 if (location.protocol !== 'file:') loadDays();
 byId('calc').addEventListener('input', function(e) {
-if (e.target.id === 'c-service') calcState.service = e.target.value;
+if (e.target.id === 'c-service') {
+calcState.service = e.target.value;
+showPackageDays();
+}
 if (e.target.type === 'radio') calcState[e.target.name] = Number(e.target.value);
 updateCalc();
 });

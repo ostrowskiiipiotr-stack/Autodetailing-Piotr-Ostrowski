@@ -1,5 +1,5 @@
 // Stock, costs and profit for the owner's panel. Amounts are whole cents.
-import { HttpError, json, berlinDate, isDate } from './util.js';
+import { HttpError, json, getSetting, putSetting, berlinDate, isDate } from './util.js';
 
 const CATEGORIES = ['supplies', 'tools', 'car', 'rent', 'ads', 'insurance', 'other'];
 const UNITS = ['Stk', 'L', 'ml', 'kg'];
@@ -9,6 +9,9 @@ const amount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <
 const invalid = () => new HttpError(400, 'invalid');
 // Avoids 0.30000000000000004 after adding litres
 export const addStock = (env, id, n) => env.DB.prepare('UPDATE stock SET qty = MAX(0, ROUND(qty + ?, 3)), updated_at = ? WHERE id = ?').bind(n, now(), id);
+
+// Share of the profit to put aside for income tax. An estimate: the real tax also depends on the salary.
+export const taxPercent = env => getSetting(env, 'tax', 30);
 
 async function saveCost(env, id, body) {
   const c = { date: body.date, category: body.category, text: text(body.text, 200), amount: body.amount, stock: body.stock_id || null, qty: body.stock_id ? body.stock_qty : null };
@@ -46,6 +49,7 @@ async function finance(env, year) {
   ]);
   const thisYear = Number(berlinDate().slice(0, 4));
   return {
+    tax: await taxPercent(env),
     income: income.results.map(({ data, ...i }) => { const { client } = JSON.parse(data); return { ...i, client: client.company || client.name }; }),
     costs: costs.results, open: open.results[0], today: berlinDate(),
     years: Array.from({ length: thisYear - Math.min(thisYear, Number((first.results[0].d || String(thisYear)).slice(0, 4))) + 1 }, (_, i) => thisYear - i)
@@ -55,6 +59,11 @@ async function finance(env, year) {
 export async function financeRoute(path, method, env, body) {
   const [area, id, action] = path.split('/');
   if (area === 'finance' && method === 'GET' && /^20\d\d$/.test(id)) return json(await finance(env, id));
+  if (area === 'tax' && method === 'PUT') {
+    if (!Number.isInteger(body.percent) || body.percent < 0 || body.percent > 60) throw invalid();
+    await putSetting(env, 'tax', body.percent);
+    return json({ ok: true });
+  }
   if (area === 'costs') {
     if (!id && method === 'POST') return json({ id: await saveCost(env, null, body) }, 201);
     if (id && method === 'PUT') return json({ id: await saveCost(env, id, body) });

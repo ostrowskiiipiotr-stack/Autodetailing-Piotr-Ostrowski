@@ -8,10 +8,12 @@ const SIZES = ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'
 const CONDS = ['zadbane', 'normalne', 'mocno zużyte'];
 const DAYTIMES = { morning: 'rano', afternoon: 'po południu' };
 const LANGS = { de: 'niemiecki', pl: 'polski', en: 'angielski' };
+// "am 02.01.2027", or "vom 26.03.2027 bis 29.03.2027" when the car stays longer
+const span = (b, from, to, on) => (b.days > 1 ? `${from} ${day(b.date)} ${to} ${day(lastDay(b.date, b.days))}` : `${on} ${day(b.date)}`.trim());
 const CONFIRM = {
-  de: b => `Hallo ${b.name}, Ihr Termin am ${day(b.date)} für ${b.car} ist bestätigt. Die genaue Adresse und Uhrzeit schicke ich Ihnen hier. Viele Grüße, Piotr`,
-  pl: b => `Cześć ${b.name}, potwierdzam termin ${day(b.date)} dla ${b.car}. Dokładny adres i godzinę wyślę tutaj. Pozdrawiam, Piotr`,
-  en: b => `Hi ${b.name}, your appointment on ${day(b.date)} for ${b.car} is confirmed. I will send the exact address and time here. Best regards, Piotr`
+  de: b => `Hallo ${b.name}, Ihr Termin ${span(b, 'vom', 'bis', 'am')} für ${b.car} ist bestätigt. Die genaue Adresse und Uhrzeit schicke ich Ihnen hier. Viele Grüße, Piotr`,
+  pl: b => `Cześć ${b.name}, potwierdzam termin ${span(b, 'od', 'do', '')} dla ${b.car}. Dokładny adres i godzinę wyślę tutaj. Pozdrawiam, Piotr`,
+  en: b => `Hi ${b.name}, your appointment ${span(b, 'from', 'to', 'on')} for ${b.car} is confirmed. I will send the exact address and time here. Best regards, Piotr`
 };
 const day = d => d.split('-').reverse().join('.');
 const longDay = d => new Intl.DateTimeFormat('pl', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
@@ -30,6 +32,7 @@ async function api(path, method = 'GET', body) {
     not_verified: 'Logowanie nie powiodło się. Spróbuj ponownie.', invalid: 'Sprawdź, czy wszystkie pola są dobrze wypełnione.',
     no_tax_number: 'Wpisz najpierw Steuernummer: Więcej, Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
     no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
+    bad_ical: 'To nie jest tajny adres iCal. Powinien zaczynać się od https://calendar.google.com/calendar/ical/ i kończyć na basic.ics.', ical_failed: 'Google nie odpowiedział pod tym adresem. Sprawdź, czy skopiowałeś go w całości.',
     signed: 'Ta część jest już podpisana i nie da się jej zmienić.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
     has_jobs: 'Ten klient ma zlecenia, dlatego nie można go usunąć.', has_invoice: 'Do tego zlecenia jest rachunek, dlatego nie można go usunąć.', too_many: 'Za dużo prób. Odczekaj minutę.'
   }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');
@@ -115,7 +118,7 @@ function card(b) {
   if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'secondary', 'cancelled'));
   if (b.status === 'cancelled') actions.push(change('Przywróć', 'secondary', 'new'));
   return el('article', {},
-    el('header', {}, el('h3', { textContent: longDay(b.date) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
+    el('header', {}, el('h3', { textContent: daySpan(b.date, b.days) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
       el('span', { className: 'price', textContent: b.price_low ? `${b.price_low}–${b.price_high} €` : 'do wyceny' })),
     el('p', {}, el('strong', { textContent: b.car }), `, ${SIZES[b.size]}, ${CONDS[b.cond]}`),
     el('p', { textContent: SERVICES[b.service] || b.service }),
@@ -140,32 +143,69 @@ async function loadBookings() {
 }
 
 /* Calendar */
+const lastDay = (date, days) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days - 1); return d.toISOString().slice(0, 10); };
+const daySpan = (date, days) => longDay(date) + (days > 1 ? ` do ${day(lastDay(date, days)).slice(0, 5)} (${days} dni)` : '');
+function dayList(id, path, dates) {
+  $(id).replaceChildren(...dates.map(d => el('li', {}, longDay(d), el('button', { textContent: 'Usuń', ariaLabel: 'Usuń ' + longDay(d), onclick: e => run(e.target, async () => {
+    await api('admin/' + path, 'DELETE', { date: d });
+    await loadCalendar();
+  }) }))));
+}
 async function loadCalendar() {
   const c = await api('admin/calendar');
   $('weekdays').replaceChildren(...[[1, 'Pn'], [2, 'Wt'], [3, 'Śr'], [4, 'Cz'], [5, 'Pt'], [6, 'So'], [0, 'Nd']].map(([n, name]) =>
     el('label', {}, el('input', { type: 'checkbox', value: n, checked: c.weekdays.includes(n) }), el('span', { textContent: name }))));
-  $('perDay').value = c.perDay;
-  $('noticeDays').value = c.noticeDays;
-  $('blocked').replaceChildren(...c.blocked.map(d => el('li', {}, longDay(d), el('button', { textContent: 'Usuń', onclick: e => run(e.target, async () => {
-    await api('admin/blocked', 'DELETE', { date: d });
-    await loadCalendar();
-  }) }))));
+  ['perDay', 'noticeDays', 'fridayFrom'].forEach(k => { $(k).value = c[k]; });
+  ['holidays', 'workdays'].forEach(k => { $(k).checked = c[k]; });
+  $('packages').replaceChildren(...Object.entries(SERVICES).map(([key, name]) => el('fieldset', { className: 'package' }, el('legend', { textContent: name }),
+    el('label', {}, 'Dni ', el('input', { type: 'number', min: 1, max: 14, value: c.packages[key].days, required: true, inputMode: 'numeric' })),
+    el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: c.packages[key].friday }), 'od piątku po pracy'),
+    el('p', { className: 'meta', textContent: c.next[key].length ? 'Najbliższe terminy: ' + c.next[key].map(d => day(d).slice(0, 6)).join(', ') : 'Brak wolnych terminów przez pół roku' }))));
+  const g = c.google;
+  $('google-text').textContent = !g.connected ? 'Niepołączony. Po połączeniu każdy wpis w Kalendarzu Google zajmie ten dzień na stronie.' :
+    `Połączony. Zajęte dni z kalendarza: ${g.days}. Ostatni odczyt: ${new Date(g.ok).toLocaleString('pl', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' })}.`;
+  $('google-form').hidden = g.connected;
+  $('google-off').hidden = !g.connected;
+  dayList('extra', 'extra', c.extra);
+  dayList('blocked', 'blocked', c.blocked);
 }
 $('cal-form').onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    await api('admin/calendar', 'PUT', { weekdays: [...$('weekdays').querySelectorAll('input:checked')].map(i => Number(i.value)), perDay: Number($('perDay').value), noticeDays: Number($('noticeDays').value) });
+    const packages = Object.fromEntries(Object.keys(SERVICES).map((key, i) => { const [days, friday] = $('packages').children[i].querySelectorAll('input'); return [key, { days: Number(days.value), friday: friday.checked }]; }));
+    await api('admin/calendar', 'PUT', { weekdays: [...$('weekdays').querySelectorAll('input:checked')].map(i => Number(i.value)), perDay: Number($('perDay').value), noticeDays: Number($('noticeDays').value),
+      fridayFrom: $('fridayFrom').value, holidays: $('holidays').checked, workdays: $('workdays').checked, packages });
+    await loadCalendar();
     say('Zapisane.');
+    scrollTo(0, 0);
   });
 };
-$('block-form').onsubmit = e => {
+[['block-form', 'blocked'], ['extra-form', 'extra']].forEach(([form, path]) => {
+  $(form).onsubmit = e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      const { date, to } = Object.fromEntries(new FormData(e.target));
+      if (to && to < date) throw new ApiError('Data „Do” jest wcześniejsza niż „Od”.');
+      await api('admin/' + path, 'POST', { date, to });
+      e.target.reset();
+      await loadCalendar();
+    });
+  };
+});
+$('google-form').onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    await api('admin/blocked', 'POST', { date: $('block-date').value });
+    await api('admin/google', 'PUT', { url: $('google-url').value });
     e.target.reset();
     await loadCalendar();
+    say('Kalendarz Google połączony.');
   });
 };
+$('google-off').onclick = e => run(e.target, async () => {
+  if (!confirm('Odłączyć Kalendarz Google? Wpisy z niego przestaną zajmować terminy na stronie.')) return;
+  await api('admin/google', 'DELETE');
+  await loadCalendar();
+});
 
 /* Notifications */
 const pushReady = 'serviceWorker' in navigator && 'PushManager' in window;
@@ -242,4 +282,7 @@ if (pushReady) {
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'is-app') e.ports[0].postMessage(installed()); });
   navigator.serviceWorker.startMessages();
 }
-run(null, async () => { (await api('auth/session')).signedIn ? await showApp() : showLogin(); }, $('login-msg')).then(() => { if ($('app').hidden) $('login').hidden = false; });
+// The other scripts of the page add their views first
+document.addEventListener('DOMContentLoaded', () => {
+  run(null, async () => { (await api('auth/session')).signedIn ? await showApp() : showLogin(); }, $('login-msg')).then(() => { if ($('app').hidden) $('login').hidden = false; });
+});

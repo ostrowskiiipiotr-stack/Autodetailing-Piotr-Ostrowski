@@ -9,7 +9,9 @@ function cents(value) {
 }
 const clientName = c => c.company || c.name;
 const jobTotal = j => j.items.reduce((n, i) => n + i.qty * i.price, 0);
-let jobs = [], clients = [], today = '';
+let jobs = [], clients = [], today = '', tax = 30;
+// What is left of a profit after the estimated income tax
+const afterTax = profit => (profit > 0 ? Math.round(profit * (1 - tax / 100)) : profit);
 
 /* Jobs */
 function jobCard(j) {
@@ -29,17 +31,17 @@ function jobCard(j) {
   const profit = jobProfit(j, j.material);
   const state = !j.invoice_id ? '' : j.paid_at ? 'Zapłacone ' + day(j.paid_at) : 'Rachunek czeka na zapłatę';
   return el('article', {},
-    el('header', {}, el('h3', { textContent: longDay(j.date) + (j.time ? ', ' + j.time : '') }), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
+    el('header', {}, el('h3', { textContent: daySpan(j.date, j.days) + (j.time ? ', ' + j.time : '') }), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
     el('p', {}, el('strong', { textContent: j.car }), j.plate ? ', ' + j.plate : ''),
     el('p', { textContent: j.items.map(i => (i.qty > 1 ? i.qty + ' × ' : '') + i.text).join(', ') }),
     el('p', { className: 'meta', textContent: [j.client_company, j.client_name, j.phone].filter(Boolean).join(' · ') }),
     state ? el('p', { className: j.paid_at ? 'state' : 'state due', textContent: state }) : null,
-    j.hours && jobTotal(j) ? el('p', { textContent: `Zysk ${euro(profit)}, ${hourly(profit, j.hours)}` }) : null,
+    j.hours && jobTotal(j) ? el('p', { textContent: `Po podatku zostaje ${euro(afterTax(profit))}, ${hourly(afterTax(profit), j.hours)}` }) : null,
     j.note ? el('p', { className: 'note', textContent: j.note }) : null,
     el('div', { className: 'actions' }, ...actions));
 }
 async function loadJobs() {
-  ({ jobs, today } = await api('admin/jobs'));
+  ({ jobs, today, tax } = await api('admin/jobs'));
   const planned = jobs.filter(j => j.status === 'planned').reverse(), done = jobs.filter(j => j.status === 'done');
   const open = done.filter(j => !j.paid_at), closed = done.filter(j => j.paid_at);
   const group = (title, list) => (list.length ? [el('h2', { textContent: `${title} (${list.length})` }), ...list.map(jobCard)] : []);
@@ -101,6 +103,7 @@ async function openJob(id) {
   say(j.invoice_id ? 'Rachunek jest już wystawiony. Zmiany tutaj go nie zmienią.' : '', false, $('job-msg'));
   $('job-client').replaceChildren(el('option', { value: '', textContent: 'Wybierz klienta' }), ...clients.map(c => el('option', { value: c.id, textContent: [c.company, c.name].filter(Boolean).join(', '), selected: c.id === j.client_id })));
   $('job-date').value = j.date;
+  $('job-days').value = j.days || 1;
   $('job-time').value = j.time || '';
   $('job-car').value = j.car;
   $('job-plate').value = j.plate;
@@ -123,7 +126,7 @@ $('job-items').oninput = e => {
 $('job-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const body = { client_id: $('job-client').value, date: $('job-date').value, time: $('job-time').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
+    const body = { client_id: $('job-client').value, date: $('job-date').value, days: Number($('job-days').value), time: $('job-time').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
     await api('admin/jobs' + (editedJob ? '/' + editedJob.id : ''), editedJob ? 'PUT' : 'POST', body);
     $('job-dialog').close();
     await ($('job').hidden ? loadJobs : loadDetail)();
