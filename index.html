@@ -1581,8 +1581,31 @@ byId('booked').focus();
 });
 }
 
+// Counts visits and clicks as daily totals, without cookies. Skipped when the browser asks not to be tracked.
+var countEvent = (function() {
+var off = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || !/^http/.test(location.protocol), sent = {};
+return function(event, value) {
+if (off || sent[event + value]) return;
+sent[event + value] = true;
+fetch('/api/visit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, value: value, referrer: event === 'view' ? document.referrer : undefined }) }).catch(function() {});
+};
+})();
+countEvent('view');
+document.addEventListener('click', function(e) {
+var link = e.target.closest('a[href]'), href = link ? link.href : '';
+var kind = /^https:\/\/wa\.me/.test(href) ? 'whatsapp' : /^tel:/.test(href) ? 'call' : /^mailto:/.test(href) ? 'mail' : /instagram\.com/.test(href) ? 'instagram' : '';
+if (kind) countEvent(kind);
+});
+byId('calc').addEventListener('change', function(e) {
+if (!e.target.closest('#c-service, #c-size, #c-cond, [name=size], [name=cond]')) return;
+countEvent('calc');
+countEvent('service', byId('c-service').value);
+});
+
 function calcSelect(service) {
 calcState.service = service;
+countEvent('calc');
+countEvent('service', service);
 byId('c-service').value = service;
 updateCalc();
 }

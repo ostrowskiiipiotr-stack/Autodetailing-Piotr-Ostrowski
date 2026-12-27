@@ -45,6 +45,7 @@
 <li><button data-open="finance">Zyski i koszty</button></li>
 <li><button data-open="stock">Magazyn</button></li>
 <li><button data-open="invoices">Rachunki</button></li>
+<li><button data-open="stats">Statystyki strony</button></li>
 <li><button data-open="calendar">Kalendarz</button></li>
 <li><button data-open="settings">Ustawienia</button></li>
 </ul>
@@ -65,6 +66,26 @@
 <section id="stock" hidden>
 <div class="actions top-actions"><button id="stock-new" class="primary">Nowy produkt</button></div>
 <div id="stock-list" class="cards"></div>
+</section>
+<section id="stats" hidden>
+<h2>Statystyki strony</h2>
+<div class="periods" role="group" aria-label="Okres"><button data-days="7">7 dni</button><button data-days="30">30 dni</button><button data-days="90">90 dni</button><button data-days="365">Rok</button></div>
+<dl id="stat-sums" class="sums"></dl>
+<p id="stat-empty" class="empty" hidden>W tym okresie nikogo jeszcze nie policzono. Twoje własne wejścia nie są liczone, gdy jesteś zalogowany w panelu.</p>
+<div id="stat-body">
+<h3>Odwiedzający</h3>
+<p id="visit-read" class="read" aria-live="polite"></p>
+<div class="chart"><span id="visit-top"></span><div id="visit-bars" class="columns"></div></div>
+<div id="visit-axis" class="axis"></div>
+<details><summary>Pokaż jako tabelę</summary><table class="months"><tbody id="visit-rows"></tbody></table></details>
+<h3>Co robią na stronie</h3><ul id="stat-steps" class="bars"></ul>
+<h3>Skąd przychodzą</h3><ul id="stat-sources" class="bars"></ul>
+<h3>Usługi wybierane w kalkulatorze</h3><ul id="stat-services" class="bars"></ul>
+<h3>Pora dnia</h3><ul id="stat-hours" class="bars"></ul>
+<h3>Urządzenia</h3><ul id="stat-devices" class="bars"></ul>
+<h3>Kraje</h3><ul id="stat-countries" class="bars"></ul>
+</div>
+<p class="hint">Osoba, która wróci innego dnia, liczy się ponownie. Statystyki działają bez ciasteczek i nie zapisują, kto wszedł.</p>
 </section>
 <section id="invoices" hidden>
 <h2>Rachunki</h2>
@@ -158,5 +179,6 @@
 <script src="/panel/panel.js"></script>
 <script src="/panel/jobs.js"></script>
 <script src="/panel/finance.js"></script>
+<script src="/panel/stats.js"></script>
 </body>
 </html>

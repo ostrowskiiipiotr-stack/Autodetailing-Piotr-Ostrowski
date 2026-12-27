@@ -2,6 +2,7 @@ import { authRoute, session } from './auth.js';
 import { financeRoute } from './finance.js';
 import { jobsRoute } from './jobs.js';
 import { isPushEndpoint, notifyOwner, vapidPublicKey } from './push.js';
+import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, addDays, berlinDate, getSetting, isDate, putSetting } from './util.js';
 
 const DAYS_AHEAD = 60;
@@ -54,6 +55,7 @@ async function createBooking(request, env, ctx, body) {
     WHERE (SELECT COUNT(*) FROM bookings WHERE date = ?3 AND status IN ('new', 'confirmed')) < ?16`)
     .bind(id, at, b.date, b.daytime, b.lang, b.service, b.size, b.cond, b.low, b.high, b.car, b.note, b.name, b.phone, b.email, perDay).run();
   if (!done.meta.changes) throw new HttpError(409, 'day_taken');
+  ctx.waitUntil(countBooking(env));
   ctx.waitUntil(notifyOwner(env, { title: `Nowa rezerwacja: ${showDate(b.date)}`, body: `${b.name}, ${b.car}\n${SERVICES[b.service]}`, url: '/panel/' }));
   return json({ ok: true }, 201);
 }
@@ -109,6 +111,7 @@ async function adminRoute(path, request, env, body) {
   if (path === 'notice' && method === 'GET') return json(await getSetting(env, 'notice', null));
   if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
   if (/^(finance|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
+  if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');
 }
 
@@ -123,6 +126,7 @@ async function api(request, env, ctx) {
   }
   if (path === 'availability' && request.method === 'GET') return json({ days: (await freeDays(env)).days });
   if (path === 'bookings' && request.method === 'POST') return createBooking(request, env, ctx, body);
+  if (path === 'visit' && request.method === 'POST') return countVisit(request, env, body);
   if (path === 'auth/session' && request.method === 'GET') return json({ signedIn: !!(await session(request, env)) });
   if (path.startsWith('auth/') && request.method === 'POST') return authRoute(path.slice(5), request, env, body);
   if (path.startsWith('admin/')) {
@@ -167,6 +171,7 @@ export default {
       // Requests that did not become a job are not kept
       env.DB.prepare("DELETE FROM bookings WHERE status IN ('new', 'cancelled') AND date < ?").bind(berlinDate(-30))
     ]);
+    await cleanStats(env);
     const { results } = await env.DB.prepare("SELECT name, car FROM bookings WHERE date = ? AND status = 'confirmed'").bind(berlinDate(1)).all();
     if (results.length) await notifyOwner(env, { title: 'Jutro masz zlecenie', body: results.map(r => `${r.name}, ${r.car}`).join('\n'), url: '/panel/' });
   }
