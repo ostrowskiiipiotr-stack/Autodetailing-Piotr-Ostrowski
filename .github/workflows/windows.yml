@@ -1,0 +1,34 @@
+name: Windows installer
+on:
+  push:
+    branches: [main, aplikacja]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis /V2 windows\panel.nsi
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install, check, uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process windows\Detailing-Panel-Setup.exe -ArgumentList '/S' -Wait
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Detailing Panel.lnk")
+          "$($link.TargetPath) $($link.Arguments) $($link.IconLocation)"
+          if (-not (Test-Path $link.TargetPath) -or $link.Arguments -notlike '--app=https://*') { throw 'Shortcut is wrong' }
+          Start-Process "$env:LOCALAPPDATA\DetailingPanel\Odinstaluj.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 5
+          if (Test-Path "$env:LOCALAPPDATA\DetailingPanel\panel.ico") { throw 'Uninstall left files' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-windows
+          path: windows/Detailing-Panel-Setup.exe
