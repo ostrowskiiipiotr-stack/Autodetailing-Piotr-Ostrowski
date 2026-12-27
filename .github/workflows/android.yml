@@ -4,7 +4,7 @@ on:
     branches: [main, aplikacja]
     paths: ['android/**', '.github/workflows/android.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +16,10 @@ jobs:
         with: { gradle-version: '8.11.1' }
       - run: gradle assembleRelease --no-daemon --stacktrace
         working-directory: android
-      - uses: actions/upload-artifact@v4
-        with:
-          name: panel-unsigned
-          path: android/app/build/outputs/apk/release/*.apk
+      # The unsigned APK goes to its own branch, where it is picked up for signing
+      - name: Hand over the APK
+        run: |
+          mkdir out && cp android/app/build/outputs/apk/release/*.apk out/ && cd out
+          git init -q -b android-build && git add -f .
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Unsigned APK from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-build
