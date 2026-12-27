@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dokument</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="manifest" href="/panel/manifest.webmanifest">
+<link rel="icon" href="/icons/panel-192.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/panel/panel.css">
+<link rel="stylesheet" href="/panel/rechnung.css">
+</head>
+<body>
+<div class="bar" lang="pl">
+<div class="actions"><a id="back" class="secondary" href="/panel/#jobs">Wróć</a><button id="print" class="primary" hidden>Drukuj lub zapisz PDF</button></div>
+<p id="msg" class="msg" role="alert"></p>
+</div>
+<main id="sheet" class="doc" hidden>
+<header><div><img src="/icons/logo.svg" alt=""><p id="s-company">Piotr Ostrowski Auto Detailing</p></div><p id="s-address">Piotr Rafał Ostrowski<br>Am Hühnerbruch 33<br>21354 Bleckede<br>+49 176 4152 8287<br>ostrowski.autodetailing@gmail.com</p></header>
+<h1 id="title"></h1>
+<div id="body"></div>
+</main>
+<script src="/panel/doktexte.js"></script>
+<script src="/panel/dokument.js"></script>
+</body>
+</html>

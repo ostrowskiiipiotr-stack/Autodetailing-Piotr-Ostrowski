@@ -8,7 +8,7 @@ const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const amount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
 const invalid = () => new HttpError(400, 'invalid');
 // Avoids 0.30000000000000004 after adding litres
-const addStock = (env, id, n) => env.DB.prepare('UPDATE stock SET qty = MAX(0, ROUND(qty + ?, 3)), updated_at = ? WHERE id = ?').bind(n, now(), id);
+export const addStock = (env, id, n) => env.DB.prepare('UPDATE stock SET qty = MAX(0, ROUND(qty + ?, 3)), updated_at = ? WHERE id = ?').bind(n, now(), id);
 
 async function saveCost(env, id, body) {
   const c = { date: body.date, category: body.category, text: text(body.text, 200), amount: body.amount, stock: body.stock_id || null, qty: body.stock_id ? body.stock_qty : null };
@@ -29,6 +29,8 @@ async function saveCost(env, id, body) {
     if (c.stock) steps.push(addStock(env, c.stock, c.qty));
     steps.push(env.DB.prepare('INSERT INTO costs (date, category, text, amount, stock_id, stock_qty, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()));
   }
+  // The last purchase sets the price of one unit, which prices the material of a job
+  if (c.stock) steps.push(env.DB.prepare('UPDATE stock SET price = ? WHERE id = ?').bind(c.amount / c.qty, c.stock));
   await env.DB.batch(steps);
   return id;
 }
@@ -64,18 +66,18 @@ export async function financeRoute(path, method, env, body) {
     }
   }
   if (area === 'stock') {
-    if (!id && method === 'GET') return json({ stock: (await env.DB.prepare('SELECT * FROM stock ORDER BY qty > min_qty, name COLLATE NOCASE').all()).results });
+    if (!id && method === 'GET') return json({ stock: (await env.DB.prepare('SELECT * FROM stock ORDER BY remind = 0 OR qty > min_qty, name COLLATE NOCASE').all()).results });
     if (id && action === 'use' && method === 'POST') {
       if (!amount(Math.abs(body.change))) throw invalid();
       await addStock(env, id, body.change).run();
       return json({ ok: true });
     }
     if ((!id && method === 'POST') || (id && method === 'PUT')) {
-      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), now()];
-      if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3])) throw invalid();
+      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, now()];
+      if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3]) || typeof s[5] !== 'number' || !(s[5] >= 0 && s[5] <= 10000000)) throw invalid();
       const key = id || crypto.randomUUID();
-      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
-      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
+      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
+      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
       return json({ id: key }, id ? 200 : 201);
     }
     if (id && method === 'DELETE') {

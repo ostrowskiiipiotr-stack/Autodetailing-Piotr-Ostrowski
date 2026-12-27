@@ -30,6 +30,7 @@ async function api(path, method = 'GET', body) {
     not_verified: 'Logowanie nie powiodło się. Spróbuj ponownie.', invalid: 'Sprawdź, czy wszystkie pola są dobrze wypełnione.',
     no_tax_number: 'Wpisz najpierw Steuernummer: Więcej, Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
     no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
+    signed: 'Ta część jest już podpisana i nie da się jej zmienić.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
     has_jobs: 'Ten klient ma zlecenia, dlatego nie można go usunąć.', has_invoice: 'Do tego zlecenia jest rachunek, dlatego nie można go usunąć.', too_many: 'Za dużo prób. Odczekaj minutę.'
   }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');
 }
@@ -220,7 +221,7 @@ showInstall();
 /* Views */
 const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings()]) };
 function openTab(name) {
-  document.querySelectorAll('.tabs button').forEach(b => (b.dataset.tab === name || (b.dataset.tab === 'more' && !document.querySelector(`[data-tab="${name}"]`))) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  document.querySelectorAll('.tabs button').forEach(b => (b.dataset.tab === name || (b.dataset.tab === 'jobs' && name === 'job') || (b.dataset.tab === 'more' && name !== 'job' && !document.querySelector(`[data-tab="${name}"]`))) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   Object.keys(loaders).forEach(k => { $(k).hidden = k !== name; });
   return run(null, loaders[name]);
 }
@@ -228,7 +229,9 @@ document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => openT
 async function showApp() {
   $('login').hidden = true;
   $('app').hidden = $('logout').hidden = false;
-  await openTab(loaders[location.hash.slice(1)] ? location.hash.slice(1) : 'bookings');
+  const view = location.hash.slice(1);
+  if (view.startsWith('job-')) await openDetail(view.slice(4));
+  else await openTab(loaders[view] ? view : 'bookings');
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !$('app').hidden && !$('bookings').hidden) run(null, loadBookings);

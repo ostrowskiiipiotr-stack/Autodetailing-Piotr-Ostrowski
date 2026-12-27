@@ -8,7 +8,7 @@ const SERVICES = {
 };
 const SELLER = { name: 'Piotr Rafał Ostrowski', company: 'Piotr Ostrowski Auto Detailing', street: 'Am Hühnerbruch 33', city: '21354 Bleckede', phone: '+49 176 4152 8287', email: 'ostrowski.autodetailing@gmail.com' };
 const CLIENT = { name: 80, company: 80, street: 80, city: 80, phone: 30, email: 120, note: 500 };
-const INVOICE_SETTINGS = { taxNumber: '', bankName: '', iban: '', firstNumber: 1, firstYear: 0, payDays: 7 };
+const INVOICE_SETTINGS = { taxNumber: '', bankName: '', iban: '', firstNumber: 1, firstYear: 0, payDays: 14 };
 
 const now = () => new Date().toISOString();
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -52,19 +52,19 @@ async function jobFromBooking(env, bookingId) {
 }
 
 async function saveJob(env, id, body) {
-  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), status: body.status ?? 'planned' };
+  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned' };
   if (!isDate(j.date) || !j.car || !['planned', 'done'].includes(j.status)) throw invalid();
   if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(j.client).first())) throw invalid();
-  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.status, now()];
+  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.status, now()];
   if (!id) {
     id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
+    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
     return id;
   }
   const old = await env.DB.prepare('SELECT booking_id FROM jobs WHERE id = ?').bind(id).first();
   if (!old) throw new HttpError(404, 'not_found');
   await env.DB.batch([
-    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
+    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
     env.DB.prepare("UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status IN ('confirmed', 'done')").bind(j.status === 'done' ? 'done' : 'confirmed', now(), old.booking_id)
   ]);
   return id;
@@ -114,7 +114,10 @@ export async function jobsRoute(path, method, env, body) {
   const [area, id, action] = path.split('/');
   if (area === 'clients') {
     if (!id && method === 'GET') {
-      const { results } = await env.DB.prepare('SELECT c.*, COUNT(j.id) AS jobs, MAX(j.date) AS last_date FROM clients c LEFT JOIN jobs j ON j.client_id = c.id GROUP BY c.id ORDER BY c.name COLLATE NOCASE').all();
+      const { results } = await env.DB.prepare(`SELECT c.*, COUNT(j.id) AS jobs, MAX(j.date) AS last_date, COUNT(i.id) AS paid,
+        COALESCE(SUM(j.items LIKE '%"Stammkundenrabatt 20 \\%"%' ESCAPE '\\'), 0) AS rewards
+        FROM clients c LEFT JOIN jobs j ON j.client_id = c.id LEFT JOIN invoices i ON i.job_id = j.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL AND i.paid_at IS NOT NULL
+        GROUP BY c.id ORDER BY c.name COLLATE NOCASE`).all();
       return json({ clients: results });
     }
     if (!id && method === 'POST') {
@@ -136,9 +139,10 @@ export async function jobsRoute(path, method, env, body) {
   }
   if (area === 'jobs') {
     if (!id && method === 'GET') {
-      const { results } = await env.DB.prepare(`SELECT j.*, c.name AS client_name, c.company AS client_company, c.phone, i.id AS invoice_id, i.number AS invoice_number, i.total AS invoice_total, i.paid_at
+      const { results } = await env.DB.prepare(`SELECT j.*, c.name AS client_name, c.company AS client_company, c.phone, i.id AS invoice_id, i.number AS invoice_number, i.total AS invoice_total, i.paid_at,
+        (SELECT COALESCE(SUM(cost), 0) FROM job_use WHERE job_id = j.id) AS material
         FROM jobs j JOIN clients c ON c.id = j.client_id LEFT JOIN invoices i ON i.job_id = j.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL ORDER BY j.date DESC, j.created_at DESC LIMIT 500`).all();
-      return json({ jobs: results.map(j => ({ ...j, items: JSON.parse(j.items) })), today: berlinDate() });
+      return json({ jobs: results.map(j => ({ ...j, items: JSON.parse(j.items), warranty: !!j.warranty })), today: berlinDate() });
     }
     if (!id && method === 'POST') return json({ id: body.booking_id ? await jobFromBooking(env, String(body.booking_id)) : await saveJob(env, null, body) }, 201);
     if (id && method === 'PUT') return json({ id: await saveJob(env, id, body) });

@@ -35,6 +35,31 @@
 <div class="actions top-actions"><button id="job-new" class="primary">Nowe zlecenie</button></div>
 <div id="job-list" class="cards"></div>
 </section>
+<section id="job" hidden>
+<div class="actions top-actions"><button id="detail-back" class="secondary">Wróć do zleceń</button><button id="detail-edit" class="secondary">Edytuj zlecenie</button></div>
+<h2 id="detail-title"></h2>
+<p id="detail-meta" class="meta"></p>
+<h2>Zysk ze zlecenia</h2>
+<dl id="detail-sums" class="sums"></dl>
+<form id="detail-costs" class="fields"><div class="trio">
+<label>Godziny pracy<input id="detail-hours" inputmode="decimal" placeholder="0"></label>
+<label>Hala €<input id="detail-hall" inputmode="decimal" placeholder="0"></label>
+<label>Inne koszty €<input id="detail-other" inputmode="decimal" placeholder="0"></label></div>
+<button class="primary">Zapisz koszty</button></form>
+<h2>Zużyta chemia</h2>
+<p id="use-empty" class="meta">Magazyn jest jeszcze pusty. Dodaj w nim produkty, a tutaj wybierzesz, co zużyłeś.</p>
+<ul id="use-list" class="plain"></ul>
+<form id="use-form" class="fields"><div class="trio">
+<label>Produkt<select id="use-stock" required></select></label>
+<label><span id="use-unit"></span><input id="use-qty" inputmode="decimal" required></label></div>
+<button class="secondary">Dodaj zużycie</button></form>
+<h2>Protokół przekazania</h2>
+<div id="protocol"></div>
+<a id="protocol-print" class="secondary" hidden>Otwórz protokół</a>
+<h2>Karta gwarancyjna</h2>
+<p id="warranty-text"></p>
+<div class="actions"><button id="warranty-edit" class="secondary"></button><a id="warranty-print" class="secondary" hidden>Otwórz kartę</a></div>
+</section>
 <section id="clients" hidden>
 <div class="actions top-actions"><button id="client-new" class="primary">Nowy klient</button></div>
 <label for="client-search" class="sr">Szukaj klienta</label><input id="client-search" type="search" placeholder="Szukaj po nazwisku, firmie lub telefonie">
@@ -65,6 +90,7 @@
 </section>
 <section id="stock" hidden>
 <div class="actions top-actions"><button id="stock-new" class="primary">Nowy produkt</button></div>
+<label for="stock-search" class="sr">Szukaj produktu</label><input id="stock-search" type="search" placeholder="Szukaj produktu" hidden>
 <div id="stock-list" class="cards"></div>
 </section>
 <section id="stats" hidden>
@@ -134,10 +160,12 @@
 <p id="job-msg" class="msg" role="alert"></p>
 <label>Klient<select id="job-client" required></select></label>
 <label>Data<input id="job-date" type="date" required></label>
+<label>Godzina przyjazdu (opcjonalnie)<input id="job-time" type="time"></label>
 <label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
 <label>Tablica (opcjonalnie)<input id="job-plate" maxlength="20" autocapitalize="characters"></label>
 <fieldset><legend>Usługi (po niemiecku, trafią na rachunek)</legend><div id="job-items"></div>
-<button type="button" id="item-add" class="secondary">Dodaj pozycję</button></fieldset>
+<button type="button" id="item-add" class="secondary">Dodaj pozycję</button> <button type="button" id="item-reward" class="secondary" hidden>Dodaj rabat 20%</button>
+<p id="reward-text" class="hint" hidden></p></fieldset>
 <p class="total">Razem <strong id="job-total"></strong></p>
 <label>Notatka dla Ciebie<textarea id="job-note" rows="3" maxlength="1000"></textarea></label>
 <div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="job-delete" class="danger">Usuń</button></div>
@@ -172,13 +200,37 @@
 <label>Jednostka<select id="stock-unit"><option value="Stk">sztuki</option><option value="L">litry</option><option value="ml">mililitry</option><option value="kg">kilogramy</option></select></label>
 <label>Ile masz teraz<input id="stock-qty" inputmode="decimal" required></label>
 <label>Ostrzegaj, gdy zostanie<input id="stock-min" inputmode="decimal" required></label>
+<label class="check"><input id="stock-remind" type="checkbox">Przypominaj, żeby dokupić</label>
+<label><span id="stock-price-label"></span><input id="stock-price" inputmode="decimal" placeholder="0"></label>
+<p class="hint">Z tej ceny liczy się koszt chemii w zleceniu. Zakup zmienia ją sam.</p>
 <label>Notatka (np. sklep, link)<input id="stock-note" maxlength="300"></label>
 <div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="stock-delete" class="danger">Usuń</button></div>
+</form></dialog>
+<dialog id="sign-dialog" aria-labelledby="sign-title" lang="de"><form method="dialog">
+<h2 id="sign-title"></h2><p id="sign-sub" class="meta"></p>
+<div id="sign-text"></div><div id="sign-pads"></div>
+<p id="sign-msg" class="msg" role="alert" lang="pl"></p>
+<div class="actions" lang="pl"><button type="submit" class="primary">Zapisz podpisy</button><button type="button" class="secondary" data-close>Zamknij</button></div>
+<p class="hint" lang="pl">Po zapisaniu tej części nie da się już zmienić.</p>
+</form></dialog>
+<dialog id="warranty-dialog" aria-labelledby="warranty-title"><form class="fields" method="dialog">
+<h2 id="warranty-title">Karta gwarancyjna</h2>
+<p id="warranty-msg" class="msg" role="alert"></p>
+<label>Produkt<input name="product" maxlength="120" required placeholder="np. Gyeon Q2 Mohs"></label>
+<label>Ile warstw<input name="layers" maxlength="20" inputmode="numeric"></label>
+<label>Data nałożenia<input name="date" type="date" required></label>
+<label>Gwarancja w miesiącach<input name="months" type="number" min="1" max="120" inputmode="numeric" required></label>
+<label>Przebieg (km)<input name="km" maxlength="12" inputmode="numeric"></label>
+<label>Następny przegląd<input name="care" type="date"></label>
+<p class="hint">Tydzień przed przeglądem dostaniesz powiadomienie, żeby napisać do klienta.</p>
+<div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button></div>
 </form></dialog>
 <datalist id="services"><option>Innenreinigung<option>Außenpflege<option>Komplettaufbereitung<option>Keramikversiegelung<option>One-Step-Politur<option>Zweistufige Politur<option>Mehrstufige Politur<option>Lederpflege<option>Ozonbehandlung<option>Anfahrt</datalist>
 <script src="/panel/panel.js"></script>
 <script src="/panel/jobs.js"></script>
 <script src="/panel/finance.js"></script>
 <script src="/panel/stats.js"></script>
+<script src="/panel/doktexte.js"></script>
+<script src="/panel/documents.js"></script>
 </body>
 </html>

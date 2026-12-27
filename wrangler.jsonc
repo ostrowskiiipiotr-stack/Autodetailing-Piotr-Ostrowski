@@ -18,7 +18,7 @@
     { "name": "LOGIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
     { "name": "VISIT_LIMIT", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
   ],
-  // Reminder for tomorrow and clean-up of old data, 17:00 UTC
-  "triggers": { "crons": ["0 17 * * *"] },
+  // 17:00 UTC: reminder for tomorrow and clean-up of old data. Monday 6:30 UTC: jobs of the week and what to buy.
+  "triggers": { "crons": ["0 17 * * *", "30 6 * * MON"] },
   "observability": { "enabled": true }
 }

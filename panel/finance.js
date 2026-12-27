@@ -83,20 +83,35 @@ $('cost-delete').onclick = e => run(e.target, async () => {
 $('cost-new').onclick = e => run(e.target, () => openCost());
 
 /* Stock */
+const toBuy = s => s.remind && s.qty <= s.min_qty;
+function stockCard(s) {
+  const step = s.unit === 'ml' ? 10 : s.unit === 'Stk' ? 1 : 0.5;
+  const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
+  return el('article', {},
+    el('header', {}, el('h3', { textContent: s.name }), el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` })),
+    toBuy(s) ? el('p', { className: 'state due', textContent: s.qty ? 'Kończy się, dokup' : 'Brak, dokup' }) : null,
+    s.note ? el('p', { className: 'meta', textContent: s.note }) : null,
+    el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
+      el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openStock(s) })));
+}
+function showStock() {
+  const q = $('stock-search').value.trim().toLowerCase(), list = stock.filter(s => s.name.toLowerCase().includes(q));
+  const group = (title, items) => (items.length ? [el('h2', { textContent: `${title} (${items.length})` }), ...items.map(stockCard)] : []);
+  $('stock-search').hidden = stock.length < 8;
+  $('stock-list').replaceChildren(...(list.length ? [...group('Do kupienia', list.filter(toBuy)), ...group('W magazynie', list.filter(s => !toBuy(s) && s.qty)), ...group('Brak, bez przypominania', list.filter(s => !toBuy(s) && !s.qty))] :
+    [el('p', { className: 'empty', textContent: stock.length ? 'Nie ma takiego produktu.' : 'Magazyn jest pusty. Dodaj środki, których używasz, a aplikacja pokaże, co się kończy.' })]));
+}
 async function loadStock() {
   ({ stock } = await api('admin/stock'));
-  $('stock-list').replaceChildren(...(stock.length ? stock.map(s => {
-    const step = s.unit === 'ml' ? 100 : s.unit === 'Stk' ? 1 : 0.5;
-    const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
-    return el('article', {},
-      el('header', {}, el('h3', { textContent: s.name }), el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` })),
-      s.qty <= s.min_qty ? el('p', { className: 'state due', textContent: s.qty ? 'Kończy się, dokup' : 'Brak, dokup' }) : null,
-      s.note ? el('p', { className: 'meta', textContent: s.note }) : null,
-      el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
-        el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openStock(s) })));
-  }) : [el('p', { className: 'empty', textContent: 'Magazyn jest pusty. Dodaj środki, których używasz, a aplikacja pokaże, co się kończy.' })]));
+  showStock();
 }
+$('stock-search').oninput = showStock;
 let editedStock = null;
+// Keeps the exact price of a purchase, which the field shows rounded
+function readUnitPrice() {
+  const typed = $('stock-price').value.trim() ? cents($('stock-price').value) : 0;
+  return editedStock && editedStock.unit === $('stock-unit').value && Math.round(editedStock.price) === typed ? editedStock.price : typed;
+}
 function openStock(s) {
   editedStock = s || null;
   $('stock-title').textContent = s ? 'Produkt' : 'Nowy produkt';
@@ -105,15 +120,20 @@ function openStock(s) {
   $('stock-unit').value = s ? s.unit : 'Stk';
   $('stock-qty').value = s ? showAmount(s.qty).replace(/\s/g, '') : '';
   $('stock-min').value = s ? showAmount(s.min_qty).replace(/\s/g, '') : '1';
+  $('stock-price').value = s?.price ? (s.price / 100).toFixed(2).replace('.', ',') : '';
+  showPriceUnit();
+  $('stock-remind').checked = !s || !!s.remind;
   $('stock-note').value = s ? s.note : '';
   $('stock-delete').hidden = !s;
   $('stock-dialog').showModal();
 }
+const showPriceUnit = () => { $('stock-price-label').textContent = 'Cena € za 1 ' + unitName($('stock-unit').value); };
+$('stock-unit').onchange = showPriceUnit;
 $('stock-new').onclick = () => openStock();
 $('stock-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), note: $('stock-note').value });
+    await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), note: $('stock-note').value });
     $('stock-dialog').close();
     await loadStock();
   }, $('stock-msg'));

@@ -1,4 +1,5 @@
 import { authRoute, session } from './auth.js';
+import { deleteOldPhotos, documentsRoute, eveningNotice, weekNotice } from './documents.js';
 import { financeRoute } from './finance.js';
 import { jobsRoute } from './jobs.js';
 import { isPushEndpoint, notifyOwner, vapidPublicKey } from './push.js';
@@ -111,6 +112,7 @@ async function adminRoute(path, request, env, body) {
   if (path === 'notice' && method === 'GET') return json(await getSetting(env, 'notice', null));
   if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
   if (/^(finance|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
+  if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
   if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');
 }
@@ -120,7 +122,7 @@ async function api(request, env, ctx) {
   let body = {};
   if (request.method !== 'GET') {
     if (request.headers.get('origin') !== url.origin) throw new HttpError(403, 'origin');
-    if (Number(request.headers.get('content-length')) > 20000) throw new HttpError(413, 'too_large');
+    if (Number(request.headers.get('content-length')) > (path === 'admin/photos' ? 1500000 : path.startsWith('admin/protocol/') ? 90000 : 20000)) throw new HttpError(413, 'too_large');
     body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') throw new HttpError(400, 'invalid');
   }
@@ -137,6 +139,8 @@ async function api(request, env, ctx) {
 }
 
 const page = (request, env, path) => env.ASSETS.fetch(new Request(new URL(path, request.url), request));
+
+const MONDAY = '30 6 * * MON'; // The same text as in wrangler.jsonc
 
 export default {
   async fetch(request, env, ctx) {
@@ -162,6 +166,11 @@ export default {
   },
 
   async scheduled(event, env) {
+    if (event.cron === MONDAY) {
+      const week = await weekNotice(env);
+      if (week) await notifyOwner(env, week);
+      return;
+    }
     const now = Math.floor(Date.now() / 1000);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
@@ -172,7 +181,8 @@ export default {
       env.DB.prepare("DELETE FROM bookings WHERE status IN ('new', 'cancelled') AND date < ?").bind(berlinDate(-30))
     ]);
     await cleanStats(env);
-    const { results } = await env.DB.prepare("SELECT name, car FROM bookings WHERE date = ? AND status = 'confirmed'").bind(berlinDate(1)).all();
-    if (results.length) await notifyOwner(env, { title: 'Jutro masz zlecenie', body: results.map(r => `${r.name}, ${r.car}`).join('\n'), url: '/panel/' });
+    await deleteOldPhotos(env);
+    const notice = await eveningNotice(env);
+    if (notice) await notifyOwner(env, notice);
   }
 };

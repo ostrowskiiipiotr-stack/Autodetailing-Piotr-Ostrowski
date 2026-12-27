@@ -24,14 +24,17 @@ function jobCard(j) {
     const { id } = await api('admin/invoices', 'POST', { job_id: j.id });
     location.href = '/panel/rechnung.html?id=' + id;
   }) }));
+  actions.push(el('button', { className: 'secondary', textContent: 'Zysk i dokumenty', onclick: () => openDetail(j.id) }));
   actions.push(el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openJob(j.id) }));
+  const profit = jobProfit(j, j.material);
   const state = !j.invoice_id ? '' : j.paid_at ? 'Zapłacone ' + day(j.paid_at) : 'Rachunek czeka na zapłatę';
   return el('article', {},
-    el('header', {}, el('h3', { textContent: longDay(j.date) }), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
+    el('header', {}, el('h3', { textContent: longDay(j.date) + (j.time ? ', ' + j.time : '') }), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
     el('p', {}, el('strong', { textContent: j.car }), j.plate ? ', ' + j.plate : ''),
     el('p', { textContent: j.items.map(i => (i.qty > 1 ? i.qty + ' × ' : '') + i.text).join(', ') }),
     el('p', { className: 'meta', textContent: [j.client_company, j.client_name, j.phone].filter(Boolean).join(' · ') }),
     state ? el('p', { className: j.paid_at ? 'state' : 'state due', textContent: state }) : null,
+    j.hours && jobTotal(j) ? el('p', { textContent: `Zysk ${euro(profit)}, ${hourly(profit, j.hours)}` }) : null,
     j.note ? el('p', { className: 'note', textContent: j.note }) : null,
     el('div', { className: 'actions' }, ...actions));
 }
@@ -52,7 +55,7 @@ function itemRow(item = { text: '', qty: 1, price: 0 }) {
     field('Usługa', { className: 'item-text', value: item.text, maxLength: 200, required: true }),
     field('Ilość', { className: 'item-qty', type: 'number', min: 1, max: 999, value: item.qty, required: true, inputMode: 'numeric' }),
     field('Cena €', { className: 'item-price', value: item.price ? (item.price / 100).toFixed(2).replace('.', ',').replace(',00', '') : '', inputMode: 'decimal', placeholder: '0' }),
-    el('button', { type: 'button', className: 'danger', textContent: 'Usuń', onclick: () => { row.remove(); showTotal(); } }));
+    el('button', { type: 'button', className: 'danger', textContent: 'Usuń', onclick: () => { row.remove(); showTotal(); showReward(); } }));
   row.querySelector('input').setAttribute('list', 'services');
   return row;
 }
@@ -61,7 +64,29 @@ const readItems = () => [...$('job-items').children].map(row => {
   return { text: name.trim(), qty: Number(qty), price: price.trim() ? cents(price) : 0 };
 });
 function showTotal() {
-  try { $('job-total').textContent = euro(jobTotal({ items: readItems() })); } catch { $('job-total').textContent = '?'; }
+  try {
+    updateReward();
+    $('job-total').textContent = euro(jobTotal({ items: readItems() }));
+  } catch { $('job-total').textContent = '?'; }
+}
+// A price for the usual services, taken from Piotr's price list. It can be changed for every job.
+const PRICES = { Innenreinigung: 249, 'Außenpflege': 174, Komplettaufbereitung: 349, Keramikversiegelung: 1099, 'One-Step-Politur': 349, 'Zweistufige Politur': 524, 'Mehrstufige Politur': 899 };
+// Every fifth paid job earns 20 % off. The text is also how the server counts used discounts.
+const REWARD = 'Stammkundenrabatt 20 %', STAMPS = 5;
+const rewardsLeft = c => Math.floor(c.paid / STAMPS) - c.rewards;
+const rowInputs = row => [...row.querySelectorAll('input')];
+const rewardRow = () => [...$('job-items').children].find(r => rowInputs(r)[0].value === REWARD);
+function updateReward() {
+  const row = rewardRow();
+  if (!row) return;
+  const rest = [...$('job-items').children].filter(r => r !== row).reduce((n, r) => { const [, qty, price] = rowInputs(r); return n + Number(qty.value) * (price.value.trim() ? cents(price.value) : 0); }, 0);
+  rowInputs(row)[2].value = (-Math.round(rest * 0.2) / 100).toFixed(2).replace('.', ',');
+}
+function showReward() {
+  const c = clients.find(i => i.id === $('job-client').value), used = !!rewardRow(), left = c ? rewardsLeft(c) : 0;
+  $('item-reward').hidden = used || left < 1;
+  $('reward-text').hidden = $('item-reward').hidden;
+  $('reward-text').textContent = 'Stały klient: ma prawo do 20% rabatu na to zlecenie.';
 }
 let editedJob = null;
 async function openJob(id) {
@@ -76,32 +101,40 @@ async function openJob(id) {
   say(j.invoice_id ? 'Rachunek jest już wystawiony. Zmiany tutaj go nie zmienią.' : '', false, $('job-msg'));
   $('job-client').replaceChildren(el('option', { value: '', textContent: 'Wybierz klienta' }), ...clients.map(c => el('option', { value: c.id, textContent: [c.company, c.name].filter(Boolean).join(', '), selected: c.id === j.client_id })));
   $('job-date').value = j.date;
+  $('job-time').value = j.time || '';
   $('job-car').value = j.car;
   $('job-plate').value = j.plate;
   $('job-note').value = j.note;
   $('job-items').replaceChildren(...j.items.map(i => itemRow(i)));
   $('job-delete').hidden = !editedJob || !!j.invoice_id;
   showTotal();
+  showReward();
   $('job-dialog').showModal();
 }
 $('job-new').onclick = e => run(e.target, () => openJob());
 $('item-add').onclick = () => { $('job-items').append(itemRow()); $('job-items').lastChild.querySelector('input').focus(); };
-$('job-items').oninput = showTotal;
+$('job-client').onchange = showReward;
+$('item-reward').onclick = () => { $('job-items').append(itemRow({ text: REWARD, qty: 1, price: 0 })); showTotal(); showReward(); };
+$('job-items').oninput = e => {
+  const [name, , price] = rowInputs(e.target.closest('.item'));
+  if (e.target === name && PRICES[name.value] && !price.value) price.value = PRICES[name.value];
+  showTotal();
+};
 $('job-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const body = { client_id: $('job-client').value, date: $('job-date').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
+    const body = { client_id: $('job-client').value, date: $('job-date').value, time: $('job-time').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
     await api('admin/jobs' + (editedJob ? '/' + editedJob.id : ''), editedJob ? 'PUT' : 'POST', body);
     $('job-dialog').close();
-    await loadJobs();
+    await ($('job').hidden ? loadJobs : loadDetail)();
     say('Zlecenie zapisane.');
   }, $('job-msg'));
 };
 $('job-delete').onclick = e => run(e.target, async () => {
-  if (!confirm('Usunąć to zlecenie na stałe?')) return;
+  if (!confirm('Usunąć to zlecenie na stałe? Znikną też jego protokół, zdjęcia i karta gwarancyjna.')) return;
   await api('admin/jobs/' + editedJob.id, 'DELETE');
   $('job-dialog').close();
-  await loadJobs();
+  await openTab('jobs');
 }, $('job-msg'));
 
 /* Clients */
@@ -114,6 +147,7 @@ function showClients() {
     c.company && c.name ? el('p', { textContent: c.name }) : null,
     el('p', { textContent: [c.street, c.city].filter(Boolean).join(', ') || 'Brak adresu' }),
     el('p', { className: 'meta', textContent: [c.phone, c.email, c.last_date ? 'ostatnio ' + day(c.last_date) : ''].filter(Boolean).join(' · ') }),
+    c.paid ? el('p', { className: rewardsLeft(c) > 0 ? 'state due' : 'meta', textContent: rewardsLeft(c) > 0 ? 'Stały klient: ma prawo do 20% rabatu' : `Karta stałego klienta: ${c.paid % STAMPS} z ${STAMPS}` }) : null,
     c.note ? el('p', { className: 'note', textContent: c.note }) : null,
     el('div', { className: 'actions' },
       el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openClient(c) }),
