@@ -694,6 +694,25 @@ text-align: center;
 .calc-result .contact-cta-group { margin: 24px 0 16px; }
 .calc-result .btn-primary, .calc-result .btn-outline { padding: 16px 12px; text-align: center; letter-spacing: 0.12em; }
 .modal-calc { margin-top: 24px; }
+[hidden] { display: none !important; }
+.booking h3, .booked h3 { margin-bottom: 16px; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 300; line-height: 1.2; }
+.booking > .field, .booking > .calc-fields { margin-top: 28px; }
+.booking > .calc-fields > :first-child { grid-column: auto; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 500; }
+.cal-head button { width: 48px; height: 48px; background: none; border: 1px solid #8f8880; color: var(--black); font-size: 22px; cursor: pointer; }
+.cal-head button:disabled { opacity: 0.3; cursor: default; }
+.cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+#cal-week { margin-bottom: 4px; font-size: 13px; color: var(--mid); }
+#cal-days button { height: 46px; padding: 0; background: #f3f0eb; border: 1px solid #8f8880; color: var(--black); font: 500 15px 'Montserrat', sans-serif; cursor: pointer; }
+#cal-days button:disabled { background: none; border-color: transparent; color: #8f8880; font-weight: 300; text-decoration: line-through; cursor: default; }
+#cal-days button[aria-pressed="true"] { background: var(--black); border-color: var(--black); color: var(--bg); }
+.trap { position: absolute; left: -9999px; }
+button.btn-primary { border: none; cursor: pointer; }
+button.btn-primary:disabled { opacity: 0.6; cursor: default; }
+.calc-msg:empty { display: none; }
+.calc-msg { margin-bottom: 12px; font-size: 14px; font-weight: 500; color: #8d2318; }
+.calc-result .contact-note a { color: var(--dark); }
+.booked { padding: 40px 32px; background: var(--bg2); }
 
 /* ── WHATSAPP ── */
 .wa-float {
@@ -1116,20 +1135,41 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <fieldset class="field"><legend data-c="size">Fahrzeug</legend><div class="choices" id="c-size"></div></fieldset>
 <fieldset class="field"><legend data-c="cond">Zustand</legend><div class="choices" id="c-cond"></div></fieldset>
 <label class="field"><span data-c="car">Marke und Modell</span><input id="c-car" type="text" autocomplete="off" maxlength="80"></label>
-<label class="field"><span data-c="when">Wunschtermin (optional)</span><input id="c-when" type="date"></label>
+<label class="field" id="f-when"><span data-c="when">Wunschtermin (optional)</span><input id="c-when" type="date"></label>
 <label class="field field-wide"><span data-c="note">Nachricht (optional)</span><textarea id="c-note" rows="3" maxlength="500"></textarea></label>
+<div id="booking" class="field-wide booking" hidden>
+<h3 data-c="bookTitle">Termin anfragen</h3>
+<div class="cal-head">
+<button type="button" id="cal-prev" aria-label="Vorheriger Monat">‹</button>
+<strong id="cal-month" aria-live="polite"></strong>
+<button type="button" id="cal-next" aria-label="Nächster Monat">›</button>
+</div>
+<div id="cal-week" class="cal-row" aria-hidden="true"></div>
+<div id="cal-days" class="cal-row"></div>
+<fieldset class="field"><legend data-c="daytime">Tageszeit</legend><div class="choices" id="c-daytime"></div></fieldset>
+<div class="calc-fields">
+<label class="field"><span data-c="name">Name</span><input id="c-name" type="text" autocomplete="name" maxlength="80"></label>
+<label class="field"><span data-c="phone">Telefon</span><input id="c-phone" type="tel" autocomplete="tel" maxlength="30"></label>
+<label class="field"><span data-c="email">E-Mail (optional)</span><input id="c-email" type="email" autocomplete="email" maxlength="120"></label>
+</div>
+<div class="trap" aria-hidden="true"><label>Website<input id="c-website" type="text" tabindex="-1" autocomplete="off"></label></div>
+</div>
 </div>
 <div class="calc-result">
 <div class="contact-label" data-c="estimate">Geschätzter Preis</div>
 <output id="c-price" class="calc-price" for="c-service c-size c-cond"></output>
 <p class="contact-note" data-c="hint">Unverbindliche Schätzung. Den Endpreis nenne ich Ihnen, wenn ich das Fahrzeug oder Fotos gesehen habe.</p>
 <div class="contact-cta-group">
+<button id="c-book" type="submit" class="btn-primary" data-c="book" hidden>Termin anfragen</button>
 <a id="c-wa" class="btn-primary" target="_blank" rel="noopener" data-c="wa">Per WhatsApp anfragen</a>
 <a id="c-mail" class="btn-outline" data-c="mail">Per E-Mail anfragen</a>
 </div>
+<p id="c-msg" class="calc-msg" role="alert"></p>
+<p id="c-privacy" class="contact-note" hidden><span data-c="bookNote"></span> <a href="datenschutz.html" data-c="privacy">Datenschutz</a></p>
 <p class="contact-note" data-c="photos">Fotos vom Auto können Sie direkt im Chat oder in der E-Mail anhängen.</p>
 </div>
 </form>
+<div id="booked" class="booked" tabindex="-1" hidden><h3 data-c="doneTitle"></h3><p id="booked-text"></p></div>
 </section>
 <section id="kontakt-de" class="contact-section">
 <div class="section-eyebrow">Kontakt</div>
@@ -1381,6 +1421,11 @@ photos: 'Fotos vom Auto können Sie direkt im Chat oder in der E-Mail anhängen.
 names: { interior: 'Innenreinigung', exterior: 'Außenpflege + Lackschutz', full: 'Komplettaufbereitung', ceramic: 'Keramikversiegelung', onestep: 'Politur One Step', twostage: 'Politur 2 Stufen', multistage: 'Politur mehrstufig' },
 sizes: ['Kleinwagen', 'Limousine / Kombi', 'SUV / Van', 'Transporter / LKW'],
 conds: ['Gepflegt', 'Normal', 'Stark beansprucht'],
+"bookTitle": "Wunschtermin wählen",
+"daytime": "Tageszeit",
+"name": "Name",
+"phone": "Telefon",
+"email": "E-Mail (optional)", "book": "Termin anfragen", "privacy": "Datenschutz", "bookNote": "Die Anfrage ist unverbindlich. Der Termin gilt erst, wenn ich ihn bestätige.", "doneTitle": "Vielen Dank, Ihre Anfrage ist da!", "done": "Ich melde mich telefonisch oder per WhatsApp, um den Termin am {d} zu bestätigen.", "daytimes": ["Egal", "Vormittags", "Nachmittags"], "sending": "Wird gesendet …", "errors": {"date": "Bitte wählen Sie einen freien Tag im Kalender.", "fields": "Bitte füllen Sie Marke und Modell, Name und Telefon aus.", "email": "Bitte prüfen Sie die E-Mail-Adresse.", "day_taken": "Dieser Tag ist inzwischen vergeben. Bitte wählen Sie einen anderen.", "too_many": "Zu viele Anfragen. Bitte versuchen Sie es in einer Minute erneut.", "other": "Das hat nicht geklappt. Bitte versuchen Sie es erneut oder schreiben Sie mir per WhatsApp."},
 hello: 'Hallo Piotr, ich möchte eine Anfrage stellen:', subject: 'Anfrage Autodetailing'
 },
 pl: {
@@ -1394,6 +1439,11 @@ photos: 'Zdjęcia auta możesz dołączyć na czacie albo w mailu.',
 names: { interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna', onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe' },
 sizes: ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'],
 conds: ['Zadbane', 'Normalne', 'Mocno zużyte'],
+"bookTitle": "Wybierz termin",
+"daytime": "Pora dnia",
+"name": "Imię i nazwisko",
+"phone": "Telefon",
+"email": "E-mail (opcjonalnie)", "book": "Poproś o termin", "privacy": "Datenschutz", "bookNote": "To niewiążące zapytanie. Termin jest pewny dopiero, gdy go potwierdzę.", "doneTitle": "Dziękuję, mam Twoje zapytanie!", "done": "Odezwę się telefonicznie lub na WhatsAppie, żeby potwierdzić termin {d}.", "daytimes": ["Obojętnie", "Rano", "Po południu"], "sending": "Wysyłam…", "errors": {"date": "Wybierz wolny dzień w kalendarzu.", "fields": "Uzupełnij markę i model, imię i telefon.", "email": "Sprawdź adres e-mail.", "day_taken": "Ten dzień został właśnie zajęty. Wybierz inny.", "too_many": "Za dużo prób. Spróbuj ponownie za minutę.", "other": "Nie udało się. Spróbuj ponownie albo napisz na WhatsAppie."},
 hello: 'Cześć Piotr, chcę zapytać o wycenę:', subject: 'Zapytanie o autodetailing'
 },
 en: {
@@ -1407,10 +1457,16 @@ photos: 'You can attach photos of the car in the chat or email.',
 names: { interior: 'Interior detail', exterior: 'Exterior + paint protection', full: 'Full detail', ceramic: 'Ceramic coating', onestep: 'Polishing One Step', twostage: 'Polishing 2 stage', multistage: 'Polishing multi-stage' },
 sizes: ['Small car', 'Saloon / estate', 'SUV / van', 'Commercial van / truck'],
 conds: ['Well kept', 'Normal', 'Heavily used'],
+"bookTitle": "Choose a date",
+"daytime": "Time of day",
+"name": "Name",
+"phone": "Phone",
+"email": "Email (optional)", "book": "Request this date", "privacy": "Privacy (German)", "bookNote": "This request is non-binding. The date is fixed once I confirm it.", "doneTitle": "Thank you, I have your request!", "done": "I will call or message you on WhatsApp to confirm {d}.", "daytimes": ["Any time", "Morning", "Afternoon"], "sending": "Sending…", "errors": {"date": "Please choose a free day in the calendar.", "fields": "Please fill in make and model, name and phone.", "email": "Please check the email address.", "day_taken": "This day has just been taken. Please choose another one.", "too_many": "Too many requests. Please try again in a minute.", "other": "That did not work. Please try again or message me on WhatsApp."},
 hello: 'Hi Piotr, I would like a quote:', subject: 'Auto detailing inquiry'
 }
 };
-var calcState = { service: 'interior', size: 1, cond: 1, lang: 'de' };
+var calcState = { service: 'interior', size: 1, cond: 1, lang: 'de', daytime: 0, date: '' };
+var freeDays = null, calMonth = '';
 function byId(id) { return document.getElementById(id); }
 
 function calcRange() {
@@ -1428,7 +1484,7 @@ function updateCalc() {
 var t = calcText[calcState.lang], range = calcRange();
 var price = range ? range[0] + '–' + range[1] + ' €' : t.ask;
 byId('c-price').textContent = price;
-var when = byId('c-when').value.split('-').reverse().join('.');
+var when = (freeDays ? calcState.date : byId('c-when').value).split('-').reverse().join('.');
 var lines = [t.hello,
 t.service + ': ' + t.names[calcState.service],
 t.size + ': ' + t.sizes[calcState.size],
@@ -1449,12 +1505,80 @@ contact.parentNode.insertBefore(section, contact);
 section.querySelectorAll('[data-c]').forEach(function(el) { el.textContent = t[el.getAttribute('data-c')]; });
 byId('c-service').innerHTML = Object.keys(calcPrices).map(function(k) { return '<option value="' + k + '">' + t.names[k] + '</option>'; }).join('');
 byId('c-service').value = calcState.service;
-[['size', t.sizes], ['cond', t.conds]].forEach(function(g) {
+[['size', t.sizes], ['cond', t.conds], ['daytime', t.daytimes]].forEach(function(g) {
 byId('c-' + g[0]).innerHTML = g[1].map(function(name, i) {
 return '<label><input type="radio" name="' + g[0] + '" value="' + i + '"' + (calcState[g[0]] === i ? ' checked' : '') + '><span>' + name + '</span></label>';
 }).join('');
 });
+if (freeDays) renderCalendar();
 updateCalc();
+}
+
+// ── BOOKING ── shown only where the booking API answers
+function renderCalendar() {
+var lang = calcState.lang, y = Number(calMonth.slice(0, 4)), m = Number(calMonth.slice(5)) - 1;
+var name = function(d, o) { return new Intl.DateTimeFormat(lang, Object.assign({ timeZone: 'UTC' }, o)).format(d); };
+byId('cal-month').textContent = name(new Date(Date.UTC(y, m, 1)), { month: 'long', year: 'numeric' });
+byId('cal-week').innerHTML = [5, 6, 7, 8, 9, 10, 11].map(function(d) { return '<span>' + name(new Date(Date.UTC(2026, 0, d)), { weekday: 'short' }) + '</span>'; }).join('');
+var lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, count = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), html = '';
+for (var i = 0; i < lead; i++) html += '<span></span>';
+for (var d = 1; d <= count; d++) {
+var iso = calMonth + '-' + String(d).padStart(2, '0');
+html += '<button type="button" data-day="' + iso + '" aria-label="' + name(new Date(Date.UTC(y, m, d)), { weekday: 'long', day: 'numeric', month: 'long' }) + '" aria-pressed="' + (iso === calcState.date) + '"' + (freeDays.indexOf(iso) < 0 ? ' disabled' : '') + '>' + d + '</button>';
+}
+byId('cal-days').innerHTML = html;
+byId('cal-prev').disabled = !freeDays.length || calMonth <= freeDays[0].slice(0, 7);
+byId('cal-next').disabled = !freeDays.length || calMonth >= freeDays[freeDays.length - 1].slice(0, 7);
+}
+
+function moveMonth(n) {
+var d = new Date(Date.UTC(Number(calMonth.slice(0, 4)), Number(calMonth.slice(5)) - 1 + n, 1));
+calMonth = d.toISOString().slice(0, 7);
+renderCalendar();
+}
+
+function loadDays() {
+return fetch('/api/availability').then(function(r) { return r.ok ? r.json() : null; }).then(function(data) {
+if (!data || !Array.isArray(data.days)) return;
+freeDays = data.days;
+if (freeDays.indexOf(calcState.date) < 0) calcState.date = '';
+if (!calMonth) calMonth = (freeDays[0] || new Date().toISOString()).slice(0, 7);
+byId('booking').hidden = byId('c-book').hidden = byId('c-privacy').hidden = false;
+byId('f-when').hidden = true;
+byId('c-wa').className = 'btn-outline';
+renderCalendar();
+updateCalc();
+}).catch(function() {});
+}
+
+function sendBooking() {
+var t = calcText[calcState.lang], msg = byId('c-msg'), btn = byId('c-book'), range = calcRange();
+var val = function(id) { return byId(id).value.trim(); };
+var fail = function(code, focus) { msg.textContent = t.errors[code] || t.errors.other; if (focus) focus.focus(); };
+msg.textContent = '';
+if (!calcState.date) return fail('date', byId('cal-days').querySelector('button:not(:disabled)'));
+var empty = ['c-car', 'c-name', 'c-phone'].filter(function(id) { return !val(id); })[0];
+if (!empty && val('c-phone').replace(/\D/g, '').length < 6) empty = 'c-phone';
+if (empty) return fail('fields', byId(empty));
+if (!byId('c-email').checkValidity()) return fail('email', byId('c-email'));
+btn.disabled = true;
+btn.textContent = t.sending;
+fetch('/api/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+date: calcState.date, daytime: ['', 'morning', 'afternoon'][calcState.daytime], lang: calcState.lang,
+service: calcState.service, size: calcState.size, cond: calcState.cond, low: range ? range[0] : null, high: range ? range[1] : null,
+car: val('c-car'), note: val('c-note'), name: val('c-name'), phone: val('c-phone'), email: val('c-email'), website: byId('c-website').value
+}) }).then(function(r) { return r.ok ? null : r.json().then(function(e) { return e.error; }); }).catch(function() { return 'other'; }).then(function(error) {
+btn.disabled = false;
+btn.textContent = t.book;
+if (error) {
+if (error === 'day_taken') loadDays();
+return fail(error);
+}
+byId('booked-text').textContent = t.done.replace('{d}', calcState.date.split('-').reverse().join('.'));
+byId('calc').hidden = true;
+byId('booked').hidden = false;
+byId('booked').focus();
+});
 }
 
 function calcSelect(service) {
@@ -1470,7 +1594,17 @@ byId('c-when').min = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2
 new IntersectionObserver(function(e) {
 document.querySelector('.wa-float').classList.toggle('hidden', e[0].isIntersecting);
 }, { rootMargin: '-20% 0px' }).observe(byId('preis'));
-byId('calc').addEventListener('submit', function(e) { e.preventDefault(); });
+byId('calc').addEventListener('submit', function(e) { e.preventDefault(); if (freeDays) sendBooking(); });
+byId('cal-prev').addEventListener('click', function() { moveMonth(-1); });
+byId('cal-next').addEventListener('click', function() { moveMonth(1); });
+byId('cal-days').addEventListener('click', function(e) {
+var day = e.target.getAttribute('data-day');
+if (!day) return;
+calcState.date = day;
+byId('cal-days').querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b === e.target); });
+updateCalc();
+});
+if (location.protocol !== 'file:') loadDays();
 byId('calc').addEventListener('input', function(e) {
 if (e.target.id === 'c-service') calcState.service = e.target.value;
 if (e.target.type === 'radio') calcState[e.target.name] = Number(e.target.value);

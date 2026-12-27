@@ -1,0 +1,12 @@
+node_modules
+.wrangler
+.git
+.gitignore
+.assetsignore
+worker
+migrations
+package.json
+package-lock.json
+wrangler.jsonc
+CNAME
+*.md

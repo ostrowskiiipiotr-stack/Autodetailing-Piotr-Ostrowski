@@ -1,0 +1,206 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const SERVICES = {
+  interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna',
+  onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe'
+};
+const SIZES = ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'];
+const CONDS = ['zadbane', 'normalne', 'mocno zużyte'];
+const DAYTIMES = { morning: 'rano', afternoon: 'po południu' };
+const LANGS = { de: 'niemiecki', pl: 'polski', en: 'angielski' };
+const CONFIRM = {
+  de: b => `Hallo ${b.name}, Ihr Termin am ${day(b.date)} für ${b.car} ist bestätigt. Die genaue Adresse und Uhrzeit schicke ich Ihnen hier. Viele Grüße, Piotr`,
+  pl: b => `Cześć ${b.name}, potwierdzam termin ${day(b.date)} dla ${b.car}. Dokładny adres i godzinę wyślę tutaj. Pozdrawiam, Piotr`,
+  en: b => `Hi ${b.name}, your appointment on ${day(b.date)} for ${b.car} is confirmed. I will send the exact address and time here. Best regards, Piotr`
+};
+const day = d => d.split('-').reverse().join('.');
+const longDay = d => new Intl.DateTimeFormat('pl', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
+
+class ApiError extends Error {}
+async function api(path, method = 'GET', body) {
+  let res;
+  try {
+    res = await fetch('/api/' + path, method === 'GET' ? {} : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  } catch { throw new ApiError('Brak połączenia z internetem.'); }
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  if (res.status === 401) { showLogin(); throw new ApiError('Zaloguj się ponownie.'); }
+  throw new ApiError({
+    bad_code: 'Ten link wygasł albo został już użyty. Poproś Claude o nowy.', unknown_passkey: 'Ten klucz nie jest dodany do panelu.',
+    not_verified: 'Logowanie nie powiodło się. Spróbuj ponownie.', too_many: 'Za dużo prób. Odczekaj minutę.'
+  }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');
+}
+function say(text, error, box = $('msg')) { box.textContent = text; box.classList.toggle('error', !!error); }
+// Runs an action from a button and shows what went wrong
+async function run(button, action, box) {
+  if (button) button.disabled = true;
+  say('', false, box);
+  try { await action(); } catch (e) {
+    if (e.name === 'NotAllowedError' || e.name === 'AbortError') say('Anulowano.', true, box);
+    else if (e.name === 'InvalidStateError') say('To urządzenie jest już dodane.', true, box);
+    else say(e instanceof ApiError ? e.message : 'Coś poszło nie tak. Spróbuj ponownie.', true, box);
+    if (!(e instanceof ApiError)) console.error(e);
+  } finally { if (button) button.disabled = false; }
+}
+
+/* Login */
+let setupCode = /^#start-([\w-]+)$/.exec(location.hash)?.[1];
+
+function showLogin() {
+  $('app').hidden = $('logout').hidden = true;
+  $('login').hidden = false;
+  if (setupCode) {
+    $('login-title').textContent = 'Włącz logowanie';
+    $('login-text').textContent = 'Zapisz klucz na tym telefonie. Potem zalogujesz się odciskiem palca, twarzą albo blokadą ekranu.';
+    $('login-btn').textContent = 'Utwórz klucz';
+  }
+}
+async function register(code) {
+  const options = PublicKeyCredential.parseCreationOptionsFromJSON(await api('auth/register-options', 'POST', { code }));
+  const credential = await navigator.credentials.create({ publicKey: options });
+  await api('auth/register', 'POST', { code, response: credential.toJSON() });
+}
+$('login-btn').onclick = e => run(e.target, async () => {
+  if (setupCode) {
+    await register(setupCode);
+    setupCode = undefined;
+    history.replaceState(null, '', location.pathname);
+  } else {
+    const options = PublicKeyCredential.parseRequestOptionsFromJSON(await api('auth/login-options', 'POST'));
+    const credential = await navigator.credentials.get({ publicKey: options });
+    await api('auth/login', 'POST', { response: credential.toJSON() });
+  }
+  await showApp();
+}, $('login-msg'));
+$('logout').onclick = e => run(e.target, async () => {
+  await api('auth/logout', 'POST');
+  $('bookings').replaceChildren();
+  showLogin();
+});
+$('add-key').onclick = e => run(e.target, async () => { await register(); say('Klucz dodany.'); });
+
+/* Bookings */
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c !== null));
+  return node;
+}
+const waNumber = phone => { const n = phone.replace(/[^\d+]/g, ''); return n.startsWith('+') ? n.slice(1) : n.startsWith('00') ? n.slice(2) : n.replace(/^0/, '49'); };
+
+function card(b) {
+  const change = (label, cls, status, after) => el('button', { className: cls, textContent: label, onclick: e => run(e.target, async () => {
+    await api('admin/bookings/' + b.id, 'PATCH', { status });
+    await loadBookings();
+    if (after) after();
+  }) });
+  const actions = [];
+  if (b.status === 'new') actions.push(change('Potwierdź', 'primary', 'confirmed', () => say(`Termin ${day(b.date)} potwierdzony. Napisz teraz do klienta przyciskiem WhatsApp.`)));
+  if (b.status === 'confirmed') actions.push(change('Zrobione', 'primary', 'done'));
+  actions.push(el('a', { className: 'secondary', textContent: 'WhatsApp', target: '_blank', rel: 'noopener', href: `https://wa.me/${waNumber(b.phone)}` + (b.status === 'confirmed' ? '?text=' + encodeURIComponent((CONFIRM[b.lang] || CONFIRM.de)(b)) : '') }));
+  actions.push(el('a', { className: 'secondary', textContent: 'Zadzwoń', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }));
+  if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'secondary', 'cancelled'));
+  if (b.status === 'cancelled') actions.push(change('Przywróć', 'secondary', 'new'));
+  return el('article', {},
+    el('header', {}, el('h3', { textContent: longDay(b.date) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
+      el('span', { className: 'price', textContent: b.price_low ? `${b.price_low}–${b.price_high} €` : 'do wyceny' })),
+    el('p', {}, el('strong', { textContent: b.car }), `, ${SIZES[b.size]}, ${CONDS[b.cond]}`),
+    el('p', { textContent: SERVICES[b.service] || b.service }),
+    el('p', { className: 'meta', textContent: [b.name, b.phone, b.email, 'język: ' + (LANGS[b.lang] || b.lang)].filter(Boolean).join(' · ') }),
+    b.note ? el('p', { className: 'note', textContent: b.note }) : null,
+    el('div', { className: 'actions' }, ...actions));
+}
+async function loadBookings() {
+  const { bookings, today } = await api('admin/bookings');
+  const pick = (...s) => bookings.filter(b => s.includes(b.status));
+  const group = (title, list, empty) => list.length || empty ? [el('h2', { textContent: title + (list.length ? ` (${list.length})` : '') }), ...(list.length ? list.map(card) : [el('p', { className: 'empty', textContent: empty })])] : [];
+  const old = pick('done', 'cancelled').reverse();
+  $('bookings').replaceChildren(
+    ...group('Do potwierdzenia', pick('new'), 'Nie ma nowych zapytań.'),
+    ...group('Dzisiaj i później', pick('confirmed').filter(b => b.date >= today), 'Nie ma potwierdzonych terminów.'),
+    ...group('Do zamknięcia', pick('confirmed').filter(b => b.date < today)),
+    ...(old.length ? [el('details', {}, el('summary', { textContent: `Zakończone i odwołane (${old.length})` }), ...old.map(b => {
+      const c = card(b);
+      c.querySelector('h3').textContent += b.status === 'done' ? ' · zrobione' : ' · odwołane';
+      return c;
+    }))] : []));
+}
+
+/* Calendar */
+async function loadCalendar() {
+  const c = await api('admin/calendar');
+  $('weekdays').replaceChildren(...[[1, 'Pn'], [2, 'Wt'], [3, 'Śr'], [4, 'Cz'], [5, 'Pt'], [6, 'So'], [0, 'Nd']].map(([n, name]) =>
+    el('label', {}, el('input', { type: 'checkbox', value: n, checked: c.weekdays.includes(n) }), el('span', { textContent: name }))));
+  $('perDay').value = c.perDay;
+  $('noticeDays').value = c.noticeDays;
+  $('blocked').replaceChildren(...c.blocked.map(d => el('li', {}, longDay(d), el('button', { textContent: 'Usuń', onclick: e => run(e.target, async () => {
+    await api('admin/blocked', 'DELETE', { date: d });
+    await loadCalendar();
+  }) }))));
+}
+$('cal-form').onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('admin/calendar', 'PUT', { weekdays: [...$('weekdays').querySelectorAll('input:checked')].map(i => Number(i.value)), perDay: Number($('perDay').value), noticeDays: Number($('noticeDays').value) });
+    say('Zapisane.');
+  });
+};
+$('block-form').onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('admin/blocked', 'POST', { date: $('block-date').value });
+    e.target.reset();
+    await loadCalendar();
+  });
+};
+
+/* Notifications */
+const pushReady = 'serviceWorker' in navigator && 'PushManager' in window;
+async function loadPush() {
+  const reg = pushReady ? await navigator.serviceWorker.ready : null;
+  const sub = reg ? await reg.pushManager.getSubscription() : null;
+  $('push-text').textContent = !pushReady ? 'Ta przeglądarka nie obsługuje powiadomień. Otwórz panel w Chrome.' :
+    Notification.permission === 'denied' ? 'Powiadomienia są zablokowane. Włącz je dla tej strony w ustawieniach przeglądarki.' :
+    sub ? 'Włączone na tym urządzeniu. Dostaniesz je przy nowej rezerwacji i dzień przed zleceniem.' : 'Wyłączone na tym urządzeniu.';
+  $('push-btn').hidden = !pushReady || Notification.permission === 'denied';
+  $('push-btn').textContent = sub ? 'Wyłącz' : 'Włącz powiadomienia';
+  $('push-btn').className = sub ? 'secondary' : 'primary';
+  $('push-test').hidden = !sub;
+  // Keeps the server's list right if the browser renewed the subscription
+  if (sub) await api('admin/push', 'POST', { endpoint: sub.endpoint });
+}
+$('push-btn').onclick = e => run(e.target, async () => {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    await api('admin/push', 'DELETE', { endpoint: sub.endpoint });
+    await sub.unsubscribe();
+  } else if (await Notification.requestPermission() === 'granted') {
+    const { key } = await api('admin/push');
+    await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  }
+  await loadPush();
+});
+$('push-test').onclick = e => run(e.target, async () => {
+  const { sent } = await api('admin/push-test', 'POST');
+  say(sent ? 'Wysłane. Powiadomienie pojawi się za chwilę.' : 'Nie udało się wysłać. Wyłącz i włącz powiadomienia.', !sent);
+});
+
+/* Views */
+const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: loadPush };
+function openTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  Object.keys(loaders).forEach(k => { $(k).hidden = k !== name; });
+  return run(null, loaders[name]);
+}
+document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
+async function showApp() {
+  $('login').hidden = true;
+  $('app').hidden = $('logout').hidden = false;
+  await openTab('bookings');
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !$('app').hidden && !$('bookings').hidden) run(null, loadBookings);
+});
+
+if (pushReady) navigator.serviceWorker.register('/sw.js');
+run(null, async () => { (await api('auth/session')).signedIn ? await showApp() : showLogin(); }, $('login-msg')).then(() => { if ($('app').hidden) $('login').hidden = false; });

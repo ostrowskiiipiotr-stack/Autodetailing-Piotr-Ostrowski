@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detailing Panel</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="manifest" href="/panel/manifest.webmanifest">
+<link rel="icon" href="/icons/panel-192.png">
+<link rel="apple-touch-icon" href="/icons/panel-192.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/panel/panel.css">
+</head>
+<body>
+<header class="top"><img src="/icons/logo-light.svg" alt=""><h1>Panel</h1><button id="logout" class="link" hidden>Wyloguj</button></header>
+<main>
+<section id="login" hidden>
+<h2 id="login-title">Zaloguj się</h2>
+<p id="login-text">Użyj odcisku palca, twarzy albo blokady ekranu.</p>
+<button id="login-btn" class="primary">Zaloguj</button>
+<p id="login-msg" class="msg" role="alert"></p>
+</section>
+<div id="app" hidden>
+<nav class="tabs" aria-label="Widoki">
+<button data-tab="bookings" aria-current="page">Rezerwacje</button>
+<button data-tab="calendar">Kalendarz</button>
+<button data-tab="settings">Ustawienia</button>
+</nav>
+<p id="msg" class="msg" role="alert"></p>
+<section id="bookings"></section>
+<section id="calendar" hidden>
+<h2>Kiedy przyjmujesz auta</h2>
+<form id="cal-form">
+<fieldset><legend>Dni tygodnia</legend><div id="weekdays" class="days"></div></fieldset>
+<label class="row">Ile aut dziennie <input id="perDay" type="number" min="1" max="10" inputmode="numeric"></label>
+<label class="row">Najwcześniej za ile dni <input id="noticeDays" type="number" min="0" max="30" inputmode="numeric"></label>
+<button class="primary">Zapisz</button>
+</form>
+<h2>Dni wolne</h2>
+<p>W te dni klienci nie zarezerwują terminu.</p>
+<form id="block-form" class="inline"><label for="block-date" class="sr">Dzień wolny</label><input id="block-date" type="date" required><button class="secondary">Dodaj</button></form>
+<ul id="blocked" class="plain"></ul>
+</section>
+<section id="settings" hidden>
+<h2>Powiadomienia</h2>
+<p id="push-text"></p>
+<div class="actions"><button id="push-btn" class="primary"></button><button id="push-test" class="secondary" hidden>Wyślij próbne</button></div>
+<h2>Logowanie</h2>
+<p>Dodaj drugi telefon lub komputer. Zrób to na urządzeniu, na którym jesteś zalogowany.</p>
+<button id="add-key" class="secondary">Dodaj klucz logowania</button>
+</section>
+</div>
+</main>
+<script src="/panel/panel.js"></script>
+</body>
+</html>
