@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Detailing Panel</string>
+    <string name="panel_url" translatable="false">https://piotr-ostrowski-autodetailing.de/panel/</string>
+    <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://piotr-ostrowski-autodetailing.de\" } }]</string>
+    <color name="ink">#1a1a1a</color>
+</resources>

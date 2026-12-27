@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "de.piotrostrowski.panel",
+    "sha256_cert_fingerprints": ["E7:FF:C9:E9:29:4D:45:35:B2:1A:1B:10:40:A6:AE:92:19:33:1F:A8:92:9F:D1:B9:44:41:57:FC:D5:24:B4:8D"]
+  }
+}]
