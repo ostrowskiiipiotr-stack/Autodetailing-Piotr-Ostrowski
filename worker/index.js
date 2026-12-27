@@ -1,4 +1,5 @@
 import { authRoute, session } from './auth.js';
+import { jobsRoute } from './jobs.js';
 import { isPushEndpoint, notifyOwner, vapidPublicKey } from './push.js';
 import { HttpError, json, addDays, berlinDate, getSetting, isDate, putSetting } from './util.js';
 
@@ -59,7 +60,7 @@ async function createBooking(request, env, ctx, body) {
 async function adminRoute(path, request, env, body) {
   const method = request.method;
   if (path === 'bookings' && method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? OR status IN (\'new\', \'confirmed\') ORDER BY date, created_at').bind(berlinDate(-90)).all();
+    const { results } = await env.DB.prepare("SELECT b.*, j.id AS job_id FROM bookings b LEFT JOIN jobs j ON j.booking_id = b.id WHERE b.date >= ? OR b.status IN ('new', 'confirmed') ORDER BY b.date, b.created_at").bind(berlinDate(-90)).all();
     return json({ bookings: results, today: berlinDate() });
   }
   const id = /^bookings\/([\w-]{36})$/.exec(path)?.[1];
@@ -105,6 +106,7 @@ async function adminRoute(path, request, env, body) {
     return json({ sent: await notifyOwner(env, { title: 'Powiadomienia działają', body: 'Tak zobaczysz nową rezerwację.', url: '/panel/' }) });
   }
   if (path === 'notice' && method === 'GET') return json(await getSetting(env, 'notice', null));
+  if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
   throw new HttpError(404, 'not_found');
 }
 

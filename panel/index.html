@@ -25,11 +25,33 @@
 <div id="app" hidden>
 <nav class="tabs" aria-label="Widoki">
 <button data-tab="bookings" aria-current="page">Rezerwacje</button>
-<button data-tab="calendar">Kalendarz</button>
-<button data-tab="settings">Ustawienia</button>
+<button data-tab="jobs">Zlecenia</button>
+<button data-tab="clients">Klienci</button>
+<button data-tab="more">Więcej</button>
 </nav>
 <p id="msg" class="msg" role="alert"></p>
 <section id="bookings"></section>
+<section id="jobs" hidden>
+<div class="actions top-actions"><button id="job-new" class="primary">Nowe zlecenie</button></div>
+<div id="job-list" class="cards"></div>
+</section>
+<section id="clients" hidden>
+<div class="actions top-actions"><button id="client-new" class="primary">Nowy klient</button></div>
+<label for="client-search" class="sr">Szukaj klienta</label><input id="client-search" type="search" placeholder="Szukaj po nazwisku, firmie lub telefonie">
+<div id="client-list" class="cards"></div>
+</section>
+<section id="more" hidden>
+<ul class="menu">
+<li><button data-open="invoices">Rachunki</button></li>
+<li><button data-open="calendar">Kalendarz</button></li>
+<li><button data-open="settings">Ustawienia</button></li>
+</ul>
+</section>
+<section id="invoices" hidden>
+<h2>Rachunki</h2>
+<p id="invoice-sum"></p>
+<ul id="invoice-list" class="menu"></ul>
+</section>
 <section id="calendar" hidden>
 <h2>Kiedy przyjmujesz auta</h2>
 <form id="cal-form">
@@ -50,12 +72,50 @@
 <h2>Powiadomienia</h2>
 <p id="push-text"></p>
 <div class="actions"><button id="push-btn" class="primary"></button><button id="push-test" class="secondary" hidden>Wyślij próbne</button></div>
+<h2>Dane do rachunku</h2>
+<form id="invoice-form" class="fields">
+<label>Steuernummer<input id="inv-tax" maxlength="30" required></label>
+<p class="hint">Bez niej nie da się wystawić rachunku. Znajdziesz ją w pismach z Finanzamtu.</p>
+<label>IBAN (do przelewu)<input id="inv-iban" maxlength="42" autocomplete="off"></label>
+<label>Bank<input id="inv-bank" maxlength="60"></label>
+<label>Dni na zapłatę<input id="inv-days" type="number" min="0" max="90" inputmode="numeric" required></label>
+<label>Numer pierwszego rachunku w tym roku<input id="inv-first" type="number" min="1" max="9999" inputmode="numeric" required></label>
+<p class="hint">Jeśli w tym roku wystawiałeś już rachunki ręcznie, wpisz kolejny numer.</p>
+<button class="primary">Zapisz</button>
+</form>
 <h2>Logowanie</h2>
 <p>Dodaj drugi telefon lub komputer. Zrób to na urządzeniu, na którym jesteś zalogowany.</p>
 <button id="add-key" class="secondary">Dodaj klucz logowania</button>
 </section>
 </div>
 </main>
+<dialog id="job-dialog" aria-labelledby="job-title"><form class="fields" method="dialog">
+<h2 id="job-title"></h2>
+<p id="job-msg" class="msg" role="alert"></p>
+<label>Klient<select id="job-client" required></select></label>
+<label>Data<input id="job-date" type="date" required></label>
+<label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
+<label>Tablica (opcjonalnie)<input id="job-plate" maxlength="20" autocapitalize="characters"></label>
+<fieldset><legend>Usługi (po niemiecku, trafią na rachunek)</legend><div id="job-items"></div>
+<button type="button" id="item-add" class="secondary">Dodaj pozycję</button></fieldset>
+<p class="total">Razem <strong id="job-total"></strong></p>
+<label>Notatka dla Ciebie<textarea id="job-note" rows="3" maxlength="1000"></textarea></label>
+<div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="job-delete" class="danger">Usuń</button></div>
+</form></dialog>
+<dialog id="client-dialog" aria-labelledby="client-title"><form class="fields" method="dialog">
+<h2 id="client-title"></h2>
+<p id="client-msg" class="msg" role="alert"></p>
+<label>Imię i nazwisko<input name="name" maxlength="80"></label>
+<label>Firma (opcjonalnie)<input name="company" maxlength="80"></label>
+<label>Ulica i numer<input name="street" maxlength="80"></label>
+<label>Kod i miasto<input name="city" maxlength="80"></label>
+<label>Telefon<input name="phone" type="tel" maxlength="30"></label>
+<label>E-mail<input name="email" type="email" maxlength="120"></label>
+<label>Notatka dla Ciebie<textarea name="note" rows="3" maxlength="500"></textarea></label>
+<div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="client-delete" class="danger">Usuń</button></div>
+</form></dialog>
+<datalist id="services"><option>Innenreinigung<option>Außenpflege<option>Komplettaufbereitung<option>Keramikversiegelung<option>One-Step-Politur<option>Zweistufige Politur<option>Mehrstufige Politur<option>Lederpflege<option>Ozonbehandlung<option>Anfahrt</datalist>
 <script src="/panel/panel.js"></script>
+<script src="/panel/jobs.js"></script>
 </body>
 </html>

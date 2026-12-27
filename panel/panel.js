@@ -27,7 +27,10 @@ async function api(path, method = 'GET', body) {
   if (res.status === 401) { showLogin(); throw new ApiError('Zaloguj się ponownie.'); }
   throw new ApiError({
     bad_code: 'Ten link wygasł albo został już użyty. Poproś Claude o nowy.', unknown_passkey: 'Ten klucz nie jest dodany do panelu.',
-    not_verified: 'Logowanie nie powiodło się. Spróbuj ponownie.', too_many: 'Za dużo prób. Odczekaj minutę.'
+    not_verified: 'Logowanie nie powiodło się. Spróbuj ponownie.', invalid: 'Sprawdź, czy wszystkie pola są dobrze wypełnione.',
+    no_tax_number: 'Wpisz najpierw Steuernummer: Więcej, Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
+    no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
+    has_jobs: 'Ten klient ma zlecenia, dlatego nie można go usunąć.', has_invoice: 'Do tego zlecenia jest rachunek, dlatego nie można go usunąć.', too_many: 'Za dużo prób. Odczekaj minutę.'
   }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');
 }
 function say(text, error, box = $('msg')) { box.textContent = text; box.classList.toggle('error', !!error); }
@@ -100,7 +103,12 @@ function card(b) {
   }) });
   const actions = [];
   if (b.status === 'new') actions.push(change('Potwierdź', 'primary', 'confirmed', () => say(`Termin ${day(b.date)} potwierdzony. Napisz teraz do klienta przyciskiem WhatsApp.`)));
-  if (b.status === 'confirmed') actions.push(change('Zrobione', 'primary', 'done'));
+  if (b.status === 'confirmed') actions.push(el('button', { className: 'primary', textContent: b.job_id ? 'Otwórz zlecenie' : 'Utwórz zlecenie', onclick: e => run(e.target, async () => {
+    const { id } = await api('admin/jobs', 'POST', { booking_id: b.id });
+    await openTab('jobs');
+    openJob(id);
+  }) }));
+  if (b.status === 'confirmed') actions.push(change('Zrobione', 'secondary', 'done'));
   actions.push(el('a', { className: 'secondary', textContent: 'WhatsApp', target: '_blank', rel: 'noopener', href: `https://wa.me/${waNumber(b.phone)}` + (b.status === 'confirmed' ? '?text=' + encodeURIComponent((CONFIRM[b.lang] || CONFIRM.de)(b)) : '') }));
   actions.push(el('a', { className: 'secondary', textContent: 'Zadzwoń', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }));
   if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'secondary', 'cancelled'));
@@ -210,9 +218,9 @@ $('install-btn').onclick = $('install-top').onclick = async () => {
 showInstall();
 
 /* Views */
-const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: loadPush };
+const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings()]) };
 function openTab(name) {
-  document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  document.querySelectorAll('.tabs button').forEach(b => (b.dataset.tab === name || (b.dataset.tab === 'more' && !document.querySelector(`[data-tab="${name}"]`))) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   Object.keys(loaders).forEach(k => { $(k).hidden = k !== name; });
   return run(null, loaders[name]);
 }
@@ -220,7 +228,7 @@ document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => openT
 async function showApp() {
   $('login').hidden = true;
   $('app').hidden = $('logout').hidden = false;
-  await openTab('bookings');
+  await openTab(loaders[location.hash.slice(1)] ? location.hash.slice(1) : 'bookings');
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !$('app').hidden && !$('bookings').hidden) run(null, loadBookings);

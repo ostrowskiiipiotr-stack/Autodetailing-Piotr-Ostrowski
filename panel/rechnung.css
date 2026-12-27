@@ -1,0 +1,29 @@
+.bar { max-width: 800px; margin: 0 auto; padding: 16px; }
+.bar .actions { align-items: center; }
+#sheet { max-width: 800px; padding: 28px 20px; background: #fff; color: #1a1a1a; font-size: 14px; line-height: 1.5; }
+#sheet header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+#sheet header img { width: 64px; height: 56px; margin-bottom: 8px; }
+#s-company { margin: 0; font-size: 16px; font-weight: 600; }
+#s-address { margin: 0; overflow-wrap: anywhere; }
+#sender { margin-bottom: 6px; color: #5c5650; font-size: 11px; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
+#recipient { min-width: 200px; margin: 0; }
+#facts { display: grid; grid-template-columns: auto auto; gap: 2px 20px; }
+#facts dt { color: #5c5650; }
+#facts dd { font-weight: 500; }
+#sheet h1 { margin-bottom: 12px; font-size: 20px; font-weight: 600; }
+table { width: 100%; margin: 20px 0 24px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 0 9px 12px; border-bottom: 1px solid #c4bfb7; text-align: right; vertical-align: top; font-weight: 400; }
+th:first-child, td:first-child { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+thead th { color: #5c5650; font-size: 12px; }
+tbody td:nth-child(n+3), #total { white-space: nowrap; }
+tfoot th, tfoot td { padding-top: 12px; border-bottom: 2px solid #1a1a1a; font-size: 16px; font-weight: 600; }
+tfoot th:first-child { text-align: right; }
+#foot { margin-top: 48px; padding-top: 12px; border-top: 1px solid #c4bfb7; color: #5c5650; font-size: 12px; }
+@page { size: A4; margin: 18mm; }
+@media print {
+  .bar { display: none; }
+  body { background: #fff; padding: 0; }
+  #sheet { max-width: none; padding: 0; }
+  tr, #payment { break-inside: avoid; }
+}

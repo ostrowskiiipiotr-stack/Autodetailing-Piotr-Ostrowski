@@ -1,0 +1,187 @@
+'use strict';
+/* Clients, jobs and invoices. Uses the helpers of panel.js. Amounts are whole cents. */
+const euro = cents => (cents / 100).toLocaleString('pl', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+// "1.250,50", "1250.5" and "1250" all work
+function cents(value) {
+  const s = value.replace(/[\s€]/g, ''), n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+  if (!s || !Number.isFinite(n)) throw new ApiError('Sprawdź cenę. Wpisz na przykład 250 albo 249,50.');
+  return Math.round(n * 100);
+}
+const clientName = c => c.company || c.name;
+const jobTotal = j => j.items.reduce((n, i) => n + i.qty * i.price, 0);
+let jobs = [], clients = [], today = '';
+
+/* Jobs */
+function jobCard(j) {
+  const actions = [];
+  if (j.status === 'planned') actions.push(el('button', { className: 'primary', textContent: 'Zrobione', onclick: e => run(e.target, async () => {
+    await api('admin/jobs/' + j.id, 'PUT', { ...j, status: 'done' });
+    await loadJobs();
+  }) }));
+  if (j.invoice_id) actions.push(el('a', { className: 'secondary', textContent: 'Rachunek ' + j.invoice_number, href: '/panel/rechnung.html?id=' + j.invoice_id }));
+  else actions.push(el('button', { className: j.status === 'done' ? 'primary' : 'secondary', textContent: 'Wystaw rachunek', onclick: e => run(e.target, async () => {
+    if (!confirm(`Wystawić rachunek na ${euro(jobTotal(j))}? Potem nie da się go zmienić, tylko anulować.`)) return;
+    const { id } = await api('admin/invoices', 'POST', { job_id: j.id });
+    location.href = '/panel/rechnung.html?id=' + id;
+  }) }));
+  actions.push(el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openJob(j.id) }));
+  const state = !j.invoice_id ? '' : j.paid_at ? 'Zapłacone ' + day(j.paid_at) : 'Rachunek czeka na zapłatę';
+  return el('article', {},
+    el('header', {}, el('h3', { textContent: longDay(j.date) }), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
+    el('p', {}, el('strong', { textContent: j.car }), j.plate ? ', ' + j.plate : ''),
+    el('p', { textContent: j.items.map(i => (i.qty > 1 ? i.qty + ' × ' : '') + i.text).join(', ') }),
+    el('p', { className: 'meta', textContent: [j.client_company, j.client_name, j.phone].filter(Boolean).join(' · ') }),
+    state ? el('p', { className: j.paid_at ? 'state' : 'state due', textContent: state }) : null,
+    j.note ? el('p', { className: 'note', textContent: j.note }) : null,
+    el('div', { className: 'actions' }, ...actions));
+}
+async function loadJobs() {
+  ({ jobs, today } = await api('admin/jobs'));
+  const planned = jobs.filter(j => j.status === 'planned').reverse(), done = jobs.filter(j => j.status === 'done');
+  const open = done.filter(j => !j.paid_at), closed = done.filter(j => j.paid_at);
+  const group = (title, list) => (list.length ? [el('h2', { textContent: `${title} (${list.length})` }), ...list.map(jobCard)] : []);
+  $('job-list').replaceChildren(
+    ...(jobs.length ? [] : [el('p', { className: 'empty', textContent: 'Nie ma jeszcze zleceń. Utwórz je z potwierdzonej rezerwacji albo przyciskiem powyżej.' })]),
+    ...group('Zaplanowane', planned), ...group('Zrobione, czekają na rachunek lub zapłatę', open),
+    ...(closed.length ? [el('details', {}, el('summary', { textContent: `Zakończone (${closed.length})` }), ...closed.map(jobCard))] : []));
+}
+
+function itemRow(item = { text: '', qty: 1, price: 0 }) {
+  const field = (label, props) => el('label', { className: props.className }, label, el('input', { ...props, className: '' }));
+  const row = el('div', { className: 'item' },
+    field('Usługa', { className: 'item-text', value: item.text, maxLength: 200, required: true }),
+    field('Ilość', { className: 'item-qty', type: 'number', min: 1, max: 999, value: item.qty, required: true, inputMode: 'numeric' }),
+    field('Cena €', { className: 'item-price', value: item.price ? (item.price / 100).toFixed(2).replace('.', ',').replace(',00', '') : '', inputMode: 'decimal', placeholder: '0' }),
+    el('button', { type: 'button', className: 'danger', textContent: 'Usuń', onclick: () => { row.remove(); showTotal(); } }));
+  row.querySelector('input').setAttribute('list', 'services');
+  return row;
+}
+const readItems = () => [...$('job-items').children].map(row => {
+  const [name, qty, price] = [...row.querySelectorAll('input')].map(i => i.value);
+  return { text: name.trim(), qty: Number(qty), price: price.trim() ? cents(price) : 0 };
+});
+function showTotal() {
+  try { $('job-total').textContent = euro(jobTotal({ items: readItems() })); } catch { $('job-total').textContent = '?'; }
+}
+let editedJob = null;
+async function openJob(id) {
+  editedJob = jobs.find(j => j.id === id) || null;
+  ({ clients } = await api('admin/clients'));
+  if (!clients.length) {
+    openClient(null, 'Zapisz najpierw klienta, potem dodasz zlecenie.');
+    return;
+  }
+  const j = editedJob || { client_id: '', date: today, car: '', plate: '', items: [undefined], note: '' };
+  $('job-title').textContent = editedJob ? 'Zlecenie' : 'Nowe zlecenie';
+  say(j.invoice_id ? 'Rachunek jest już wystawiony. Zmiany tutaj go nie zmienią.' : '', false, $('job-msg'));
+  $('job-client').replaceChildren(el('option', { value: '', textContent: 'Wybierz klienta' }), ...clients.map(c => el('option', { value: c.id, textContent: [c.company, c.name].filter(Boolean).join(', '), selected: c.id === j.client_id })));
+  $('job-date').value = j.date;
+  $('job-car').value = j.car;
+  $('job-plate').value = j.plate;
+  $('job-note').value = j.note;
+  $('job-items').replaceChildren(...j.items.map(i => itemRow(i)));
+  $('job-delete').hidden = !editedJob || !!j.invoice_id;
+  showTotal();
+  $('job-dialog').showModal();
+}
+$('job-new').onclick = e => run(e.target, () => openJob());
+$('item-add').onclick = () => { $('job-items').append(itemRow()); $('job-items').lastChild.querySelector('input').focus(); };
+$('job-items').oninput = showTotal;
+$('job-dialog').firstElementChild.onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const body = { client_id: $('job-client').value, date: $('job-date').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
+    await api('admin/jobs' + (editedJob ? '/' + editedJob.id : ''), editedJob ? 'PUT' : 'POST', body);
+    $('job-dialog').close();
+    await loadJobs();
+    say('Zlecenie zapisane.');
+  }, $('job-msg'));
+};
+$('job-delete').onclick = e => run(e.target, async () => {
+  if (!confirm('Usunąć to zlecenie na stałe?')) return;
+  await api('admin/jobs/' + editedJob.id, 'DELETE');
+  $('job-dialog').close();
+  await loadJobs();
+}, $('job-msg'));
+
+/* Clients */
+function showClients() {
+  const q = $('client-search').value.trim().toLowerCase();
+  const list = clients.filter(c => !q || [c.name, c.company, c.phone, c.email, c.city].join(' ').toLowerCase().includes(q));
+  $('client-search').hidden = clients.length < 2;
+  $('client-list').replaceChildren(...(list.length ? list.map(c => el('article', {},
+    el('header', {}, el('h3', { textContent: clientName(c) }), el('span', { className: 'meta', textContent: c.jobs ? `zlecenia: ${c.jobs}` : '' })),
+    c.company && c.name ? el('p', { textContent: c.name }) : null,
+    el('p', { textContent: [c.street, c.city].filter(Boolean).join(', ') || 'Brak adresu' }),
+    el('p', { className: 'meta', textContent: [c.phone, c.email, c.last_date ? 'ostatnio ' + day(c.last_date) : ''].filter(Boolean).join(' · ') }),
+    c.note ? el('p', { className: 'note', textContent: c.note }) : null,
+    el('div', { className: 'actions' },
+      el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openClient(c) }),
+      c.phone ? el('a', { className: 'secondary', textContent: 'WhatsApp', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + waNumber(c.phone) }) : null,
+      c.phone ? el('a', { className: 'secondary', textContent: 'Zadzwoń', href: 'tel:' + c.phone.replace(/[^\d+]/g, '') }) : null)))
+    : [el('p', { className: 'empty', textContent: q ? 'Nikogo nie znaleziono.' : 'Nie ma jeszcze klientów. Klient z rezerwacji zapisze się sam, gdy utworzysz z niej zlecenie.' })]));
+}
+async function loadClients() {
+  ({ clients } = await api('admin/clients'));
+  showClients();
+}
+$('client-search').oninput = showClients;
+let editedClient = null;
+const clientForm = $('client-dialog').firstElementChild;
+function openClient(c, hint = '') {
+  editedClient = c;
+  $('client-title').textContent = c ? 'Klient' : 'Nowy klient';
+  say(hint, false, $('client-msg'));
+  clientForm.querySelectorAll('[name]').forEach(i => { i.value = c ? c[i.name] : ''; });
+  $('client-delete').hidden = !c || c.jobs > 0;
+  $('client-dialog').showModal();
+}
+$('client-new').onclick = () => openClient(null);
+clientForm.onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const body = Object.fromEntries(new FormData(clientForm));
+    if (!body.name.trim() && !body.company.trim()) throw new ApiError('Wpisz nazwisko albo firmę.');
+    await api('admin/clients' + (editedClient ? '/' + editedClient.id : ''), editedClient ? 'PUT' : 'POST', body);
+    $('client-dialog').close();
+    await loadClients();
+    say('Klient zapisany.');
+  }, $('client-msg'));
+};
+$('client-delete').onclick = e => run(e.target, async () => {
+  if (!confirm('Usunąć tego klienta na stałe?')) return;
+  await api('admin/clients/' + editedClient.id, 'DELETE');
+  $('client-dialog').close();
+  await loadClients();
+}, $('client-msg'));
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+
+/* Invoices */
+async function loadInvoices() {
+  const { invoices } = await api('admin/invoices');
+  const due = invoices.filter(i => i.kind === 'invoice' && !i.cancelled_by && !i.paid_at);
+  $('invoice-sum').textContent = !invoices.length ? 'Nie ma jeszcze rachunków. Wystawisz je w zakładce Zlecenia.' :
+    due.length ? `Czeka na zapłatę: ${euro(due.reduce((n, i) => n + i.total, 0))} (${due.length})` : 'Wszystkie rachunki są zapłacone.';
+  $('invoice-list').replaceChildren(...invoices.map(i => el('li', {}, el('a', { href: '/panel/rechnung.html?id=' + i.id },
+    el('span', {}, el('strong', { textContent: i.number }), ` ${i.client}`, el('br'), el('span', { className: 'meta', textContent: day(i.date) + ' · ' + (i.kind === 'storno' ? 'storno' : i.cancelled_by ? 'anulowany' : i.paid_at ? 'zapłacony' : 'czeka na zapłatę') })),
+    el('span', { className: 'price', textContent: euro(i.total) })))));
+}
+async function loadInvoiceSettings() {
+  const s = await api('admin/invoice-settings');
+  $('inv-tax').value = s.taxNumber;
+  $('inv-iban').value = s.iban;
+  $('inv-bank').value = s.bankName;
+  $('inv-days').value = s.payDays;
+  $('inv-first').value = s.firstNumber;
+}
+$('invoice-form').onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('admin/invoice-settings', 'PUT', { taxNumber: $('inv-tax').value, iban: $('inv-iban').value, bankName: $('inv-bank').value, payDays: Number($('inv-days').value), firstNumber: Number($('inv-first').value) });
+    say('Zapisane.');
+    scrollTo(0, 0);
+  });
+};
+
+Object.assign(loaders, { jobs: loadJobs, clients: loadClients, invoices: loadInvoices, more: async () => {} });
+document.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => openTab(b.dataset.open); });

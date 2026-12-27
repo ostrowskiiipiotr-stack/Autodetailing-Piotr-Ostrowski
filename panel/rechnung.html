@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rechnung</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="manifest" href="/panel/manifest.webmanifest">
+<link rel="icon" href="/icons/panel-192.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/panel/panel.css">
+<link rel="stylesheet" href="/panel/rechnung.css">
+</head>
+<body>
+<div class="bar" lang="pl">
+<div class="actions"><a class="secondary" href="/panel/#jobs">Wróć</a><button id="print" class="primary" hidden>Drukuj lub zapisz PDF</button><span id="extra" class="actions"></span></div>
+<p id="msg" class="msg" role="alert"></p>
+</div>
+<main id="sheet" hidden>
+<header><div><img src="/icons/logo.svg" alt=""><p id="s-company"></p></div><p id="s-address"></p></header>
+<p id="sender"></p>
+<div class="head"><p id="recipient"></p><dl id="facts"></dl></div>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<table><thead><tr><th>Leistung</th><th>Menge</th><th>Einzelpreis</th><th>Betrag</th></tr></thead><tbody id="rows"></tbody>
+<tfoot><tr><th colspan="3">Gesamtbetrag</th><td id="total"></td></tr></tfoot></table>
+<p>Gemäß § 19 UStG steuerfrei (Kleinunternehmer). Es wird keine Umsatzsteuer berechnet.</p>
+<p id="payment"></p>
+<footer id="foot"></footer>
+</main>
+<script src="/panel/rechnung.js"></script>
+</body>
+</html>
