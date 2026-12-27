@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="fonts/fonts.css">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"LocalBusiness","name":"Piotr Ostrowski Auto Detailing","url":"https://piotr-ostrowski-autodetailing.de/","image":"https://piotr-ostrowski-autodetailing.de/icons/share.png","telephone":"+4917641528287","email":"ostrowski.autodetailing@gmail.com","priceRange":"149–1499 €","address":{"@type":"PostalAddress","streetAddress":"Ohlweg 5","postalCode":"22885","addressLocality":"Barsbüttel","addressCountry":"DE"},"sameAs":["https://www.instagram.com/ostrowski_autodetailing"]}
+{"@context":"https://schema.org","@type":"LocalBusiness","name":"Piotr Ostrowski Auto Detailing","url":"https://piotr-ostrowski-autodetailing.de/","image":"https://piotr-ostrowski-autodetailing.de/icons/share.png","telephone":"+4917641528287","email":"ostrowski.autodetailing@gmail.com","priceRange":"149–1499 €","address":{"@type":"PostalAddress","postalCode":"22885","addressLocality":"Barsbüttel","addressCountry":"DE"},"sameAs":["https://www.instagram.com/ostrowski_autodetailing"]}
 </script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -787,7 +787,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <div class="hero-divider-line"></div>
 </div>
 
-<p class="hero-address">Ohlweg 5  ·  22885 Barsbüttel</p>
+<p class="hero-address" data-translate="appointment">Nur nach Terminvereinbarung</p>
 
 <div class="hero-cta-group">
 <a href="tel:+4917641528287" class="btn-primary" data-translate="btn-call">Jetzt anrufen</a>
@@ -927,7 +927,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <div>
 <div class="contact-item"><span class="contact-label">Telefon</span><a href="tel:+4917641528287" class="contact-value">+49 176 415 28 287</a></div>
 <div class="contact-item"><span class="contact-label">E-mail</span><a href="mailto:ostrowski.autodetailing@gmail.com" class="contact-value">ostrowski.autodetailing@gmail.com</a></div>
-<div class="contact-item"><span class="contact-label">Adres</span><span class="contact-value">Ohlweg 5, 22885 Barsbüttel</span></div>
+<div class="contact-item"><span class="contact-label">Miejsce</span><span class="contact-value">Barsbüttel koło Hamburga, tylko po umówieniu. Dokładny adres podaję przy ustalaniu terminu.</span></div>
 <div class="contact-cta-group">
 <a href="tel:+4917641528287" class="btn-primary">Zadzwoń teraz</a>
 <a href="https://wa.me/4917641528287?text=Cze%C5%9B%C4%87%20Piotr%2C%20interesuje%20mnie%20detailing%20auta." target="_blank" rel="noopener" class="btn-outline">WhatsApp</a>
@@ -1065,7 +1065,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <div>
 <div class="contact-item"><span class="contact-label">Telefon</span><a href="tel:+4917641528287" class="contact-value">+49 176 415 28 287</a></div>
 <div class="contact-item"><span class="contact-label">E-Mail</span><a href="mailto:ostrowski.autodetailing@gmail.com" class="contact-value">ostrowski.autodetailing@gmail.com</a></div>
-<div class="contact-item"><span class="contact-label">Adresse</span><span class="contact-value">Ohlweg 5, 22885 Barsbüttel</span></div>
+<div class="contact-item"><span class="contact-label">Standort</span><span class="contact-value">Barsbüttel bei Hamburg, nur nach Terminvereinbarung. Die genaue Adresse erhalten Sie mit dem Termin.</span></div>
 <div class="contact-cta-group">
 <a href="tel:+4917641528287" class="btn-primary">Jetzt anrufen</a>
 <a href="https://wa.me/4917641528287?text=Hallo%20Piotr%2C%20ich%20interessiere%20mich%20f%C3%BCr%20eine%20Fahrzeugaufbereitung." target="_blank" rel="noopener" class="btn-outline">WhatsApp</a>
@@ -1203,7 +1203,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <div>
 <div class="contact-item"><span class="contact-label">Phone</span><a href="tel:+4917641528287" class="contact-value">+49 176 415 28 287</a></div>
 <div class="contact-item"><span class="contact-label">Email</span><a href="mailto:ostrowski.autodetailing@gmail.com" class="contact-value">ostrowski.autodetailing@gmail.com</a></div>
-<div class="contact-item"><span class="contact-label">Address</span><span class="contact-value">Ohlweg 5, 22885 Barsbüttel</span></div>
+<div class="contact-item"><span class="contact-label">Location</span><span class="contact-value">Barsbüttel near Hamburg, by appointment only. You receive the exact address with your booking.</span></div>
 <div class="contact-cta-group">
 <a href="tel:+4917641528287" class="btn-primary">Call now</a>
 <a href="https://wa.me/4917641528287?text=Hi%20Piotr%2C%20I%20am%20interested%20in%20detailing%20for%20my%20car." target="_blank" rel="noopener" class="btn-outline">WhatsApp</a>
@@ -1243,9 +1243,9 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <script>
 // ── LANGUAGE TRANSLATIONS ──
 const translations = {
-de: { 'btn-call':'Jetzt anrufen','btn-packages':'Leistungen ansehen','nav-packages':'Leistungen','nav-contact':'Kontakt' },
-pl: { 'btn-call':'Zadzwoń teraz','btn-packages':'Zobacz usługi','nav-packages':'Usługi','nav-contact':'Kontakt' },
-en: { 'btn-call':'Call now','btn-packages':'See services','nav-packages':'Services','nav-contact':'Contact' }
+de: { 'appointment':'Nur nach Terminvereinbarung','btn-call':'Jetzt anrufen','btn-packages':'Leistungen ansehen','nav-packages':'Leistungen','nav-contact':'Kontakt' },
+pl: { 'appointment':'Tylko po umówieniu','btn-call':'Zadzwoń teraz','btn-packages':'Zobacz usługi','nav-packages':'Usługi','nav-contact':'Kontakt' },
+en: { 'appointment':'By appointment only','btn-call':'Call now','btn-packages':'See services','nav-packages':'Services','nav-contact':'Contact' }
 };
 const contactHref = { de:'#kontakt-de', pl:'#kontakt', en:'#kontakt-en' };
 const waHref = {
