@@ -652,6 +652,49 @@ transition: color 0.3s;
 
 .footer-social a:hover { color: var(--black); }
 
+/* ── PRICE CALCULATOR ── */
+.calc-section { border-top: 1px solid var(--border); }
+.calc-section .section-lead { margin-bottom: 40px; }
+.calc-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.calc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; }
+.field { display: block; border: none; min-width: 0; }
+.calc-fields > :first-child, fieldset.field, .field-wide { grid-column: 1 / -1; }
+.field > span, .field > legend { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; }
+.field select, .field input, .field textarea {
+width: 100%;
+min-height: 48px;
+padding: 11px 14px;
+background: #f3f0eb;
+border: 1px solid #8f8880;
+border-radius: 0;
+color: var(--black);
+font: 400 16px/1.5 'Montserrat', sans-serif;
+}
+.field textarea { resize: vertical; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.choices label { position: relative; cursor: pointer; }
+.choices input { position: absolute; opacity: 0; width: 100%; height: 100%; min-height: 0; cursor: pointer; }
+.choices span {
+display: flex;
+align-items: center;
+justify-content: center;
+min-height: 52px;
+height: 100%;
+padding: 8px 10px;
+border: 1px solid #8f8880;
+font-size: 14px;
+font-weight: 400;
+line-height: 1.35;
+text-align: center;
+}
+.choices input:checked + span { background: var(--black); border-color: var(--black); color: var(--bg); }
+.choices input:focus-visible + span, .field select:focus-visible, .field input:focus-visible, .field textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.calc-result { position: sticky; top: 110px; padding: 32px; background: var(--bg2); }
+.calc-price { display: block; margin: 8px 0 12px; font-family: 'Cormorant Garamond', serif; font-size: 44px; font-weight: 300; line-height: 1.1; }
+.calc-result .contact-cta-group { margin: 24px 0 16px; }
+.calc-result .btn-primary, .calc-result .btn-outline { padding: 16px 12px; text-align: center; letter-spacing: 0.12em; }
+.modal-calc { margin-top: 24px; }
+
 /* ── WHATSAPP ── */
 .wa-float {
 position: fixed;
@@ -670,6 +713,7 @@ font-weight: 500;
 letter-spacing: 0.08em;
 transition: background 0.3s;
 }
+.wa-float.hidden { visibility: hidden; }
 .wa-float svg { width: 20px; height: 20px; }
 .wa-float:hover { background: var(--gold); color: #fff; }
 
@@ -739,6 +783,9 @@ border-bottom: 1px solid var(--border);
 .package-name { font-size: 18px; letter-spacing: 0.06em; overflow-wrap: anywhere; }
 footer { padding-bottom: 96px; }
 .modal-box { padding: 48px 24px 32px; }
+.calc-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.calc-fields { grid-template-columns: minmax(0, 1fr); }
+.calc-result { position: static; padding: 28px 24px; }
 section { padding: 70px 24px; }
 footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 .contact-grid { grid-template-columns: 1fr; gap: 40px; }
@@ -764,6 +811,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <button class="nav-toggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="nav-links"><span></span><span></span></button>
 <ul class="nav-links" id="nav-links">
 <li><a href="#pakiety-de" data-translate="nav-packages">Leistungen</a></li>
+<li><a href="#preis" data-translate="nav-price">Preis berechnen</a></li>
 <li><a href="#kontakt-de" data-translate="nav-contact">Kontakt</a></li>
 <li><a href="https://www.instagram.com/ostrowski_autodetailing?igsh=eTA1YXd4M3JkcTA5" target="_blank">Instagram</a></li>
 </ul>
@@ -1058,6 +1106,31 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 </div>
 </div>
 </section>
+<section id="preis" class="calc-section">
+<div class="section-eyebrow" data-c="eyebrow">Preisrechner</div>
+<h2 class="section-title" data-c="title">Was kostet mein Auto?</h2>
+<p class="section-lead" data-c="lead">Wählen Sie Leistung, Fahrzeug und Zustand. Sie sehen sofort eine unverbindliche Preisspanne.</p>
+<form id="calc" class="calc-grid" novalidate>
+<div class="calc-fields">
+<label class="field"><span data-c="service">Leistung</span><select id="c-service"></select></label>
+<fieldset class="field"><legend data-c="size">Fahrzeug</legend><div class="choices" id="c-size"></div></fieldset>
+<fieldset class="field"><legend data-c="cond">Zustand</legend><div class="choices" id="c-cond"></div></fieldset>
+<label class="field"><span data-c="car">Marke und Modell</span><input id="c-car" type="text" autocomplete="off" maxlength="80"></label>
+<label class="field"><span data-c="when">Wunschtermin (optional)</span><input id="c-when" type="date"></label>
+<label class="field field-wide"><span data-c="note">Nachricht (optional)</span><textarea id="c-note" rows="3" maxlength="500"></textarea></label>
+</div>
+<div class="calc-result">
+<div class="contact-label" data-c="estimate">Geschätzter Preis</div>
+<output id="c-price" class="calc-price" for="c-service c-size c-cond"></output>
+<p class="contact-note" data-c="hint">Unverbindliche Schätzung. Den Endpreis nenne ich Ihnen, wenn ich das Fahrzeug oder Fotos gesehen habe.</p>
+<div class="contact-cta-group">
+<a id="c-wa" class="btn-primary" target="_blank" rel="noopener" data-c="wa">Per WhatsApp anfragen</a>
+<a id="c-mail" class="btn-outline" data-c="mail">Per E-Mail anfragen</a>
+</div>
+<p class="contact-note" data-c="photos">Fotos vom Auto können Sie direkt im Chat oder in der E-Mail anhängen.</p>
+</div>
+</form>
+</section>
 <section id="kontakt-de" class="contact-section">
 <div class="section-eyebrow">Kontakt</div>
 <h2 class="section-title">Termin vereinbaren</h2>
@@ -1225,6 +1298,7 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <div class="modal-price" id="modal-price"></div>
 <ul class="modal-steps" id="modal-steps"></ul>
 <div class="modal-result" id="modal-result"></div>
+<a href="#preis" class="btn-primary modal-calc" id="modal-calc" data-translate="calc-open">Preis berechnen</a>
 </div>
 </div>
 
@@ -1243,9 +1317,9 @@ footer { padding: 32px 24px; flex-direction: column; text-align: center; }
 <script>
 // ── LANGUAGE TRANSLATIONS ──
 const translations = {
-de: { 'appointment':'Nur nach Terminvereinbarung','btn-call':'Jetzt anrufen','btn-packages':'Leistungen ansehen','nav-packages':'Leistungen','nav-contact':'Kontakt' },
-pl: { 'appointment':'Tylko po umówieniu','btn-call':'Zadzwoń teraz','btn-packages':'Zobacz usługi','nav-packages':'Usługi','nav-contact':'Kontakt' },
-en: { 'appointment':'By appointment only','btn-call':'Call now','btn-packages':'See services','nav-packages':'Services','nav-contact':'Contact' }
+de: { 'nav-price':'Preis berechnen','calc-open':'Preis berechnen','appointment':'Nur nach Terminvereinbarung','btn-call':'Jetzt anrufen','btn-packages':'Leistungen ansehen','nav-packages':'Leistungen','nav-contact':'Kontakt' },
+pl: { 'nav-price':'Oblicz cenę','calc-open':'Oblicz cenę','appointment':'Tylko po umówieniu','btn-call':'Zadzwoń teraz','btn-packages':'Zobacz usługi','nav-packages':'Usługi','nav-contact':'Kontakt' },
+en: { 'nav-price':'Get a price','calc-open':'Get a price','appointment':'By appointment only','btn-call':'Call now','btn-packages':'See services','nav-packages':'Services','nav-contact':'Contact' }
 };
 const contactHref = { de:'#kontakt-de', pl:'#kontakt', en:'#kontakt-en' };
 const waHref = {
@@ -1269,6 +1343,7 @@ var navContact = document.querySelector('[data-translate="nav-contact"]');
 if (navContact) navContact.setAttribute('href', contactHref[lang]);
 document.querySelector('.wa-float').setAttribute('href', waHref[lang]);
 document.documentElement.lang = lang;
+renderCalc(lang);
 }
 
 function switchLang(lang, btn) {
@@ -1287,6 +1362,121 @@ siblingBtns.forEach(function(b) { b.classList.remove('active'); });
 document.getElementById(prefix + tab).classList.add('active');
 btn.classList.add('active');
 }
+
+// ── PRICE CALCULATOR ──
+// Published price ranges in euro. Size and condition pick a part of the range, never a price outside it.
+const calcPrices = {
+interior: [199, 299], exterior: [149, 199], full: [299, 399], ceramic: [699, 1499],
+onestep: [299, 399], twostage: [449, 599], multistage: [699, 1099]
+};
+const calcText = {
+de: {
+eyebrow: 'Preisrechner', title: 'Was kostet mein Auto?',
+lead: 'Wählen Sie Leistung, Fahrzeug und Zustand. Sie sehen sofort eine unverbindliche Preisspanne.',
+service: 'Leistung', size: 'Fahrzeug', cond: 'Zustand', car: 'Marke und Modell', when: 'Wunschtermin (optional)', note: 'Nachricht (optional)',
+estimate: 'Geschätzter Preis', ask: 'Auf Anfrage',
+hint: 'Unverbindliche Schätzung. Den Endpreis nenne ich Ihnen, wenn ich das Fahrzeug oder Fotos gesehen habe.',
+wa: 'Per WhatsApp anfragen', mail: 'Per E-Mail anfragen',
+photos: 'Fotos vom Auto können Sie direkt im Chat oder in der E-Mail anhängen.',
+names: { interior: 'Innenreinigung', exterior: 'Außenpflege + Lackschutz', full: 'Komplettaufbereitung', ceramic: 'Keramikversiegelung', onestep: 'Politur One Step', twostage: 'Politur 2 Stufen', multistage: 'Politur mehrstufig' },
+sizes: ['Kleinwagen', 'Limousine / Kombi', 'SUV / Van', 'Transporter / LKW'],
+conds: ['Gepflegt', 'Normal', 'Stark beansprucht'],
+hello: 'Hallo Piotr, ich möchte eine Anfrage stellen:', subject: 'Anfrage Autodetailing'
+},
+pl: {
+eyebrow: 'Kalkulator ceny', title: 'Ile to będzie kosztować?',
+lead: 'Wybierz usługę, auto i jego stan. Od razu zobaczysz orientacyjną cenę.',
+service: 'Usługa', size: 'Auto', cond: 'Stan', car: 'Marka i model', when: 'Preferowany termin (opcjonalnie)', note: 'Wiadomość (opcjonalnie)',
+estimate: 'Szacowana cena', ask: 'Wycena indywidualna',
+hint: 'To orientacyjna, niewiążąca wycena. Ostateczną cenę podam, gdy zobaczę auto lub zdjęcia.',
+wa: 'Zapytaj na WhatsAppie', mail: 'Zapytaj mailem',
+photos: 'Zdjęcia auta możesz dołączyć na czacie albo w mailu.',
+names: { interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna', onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe' },
+sizes: ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'],
+conds: ['Zadbane', 'Normalne', 'Mocno zużyte'],
+hello: 'Cześć Piotr, chcę zapytać o wycenę:', subject: 'Zapytanie o autodetailing'
+},
+en: {
+eyebrow: 'Price calculator', title: 'What will my car cost?',
+lead: 'Choose the service, vehicle and condition to see an estimated price right away.',
+service: 'Service', size: 'Vehicle', cond: 'Condition', car: 'Make and model', when: 'Preferred date (optional)', note: 'Message (optional)',
+estimate: 'Estimated price', ask: 'On request',
+hint: 'Non-binding estimate. I confirm the final price once I have seen the vehicle or photos.',
+wa: 'Ask on WhatsApp', mail: 'Ask by email',
+photos: 'You can attach photos of the car in the chat or email.',
+names: { interior: 'Interior detail', exterior: 'Exterior + paint protection', full: 'Full detail', ceramic: 'Ceramic coating', onestep: 'Polishing One Step', twostage: 'Polishing 2 stage', multistage: 'Polishing multi-stage' },
+sizes: ['Small car', 'Saloon / estate', 'SUV / van', 'Commercial van / truck'],
+conds: ['Well kept', 'Normal', 'Heavily used'],
+hello: 'Hi Piotr, I would like a quote:', subject: 'Auto detailing inquiry'
+}
+};
+var calcState = { service: 'interior', size: 1, cond: 1, lang: 'de' };
+function byId(id) { return document.getElementById(id); }
+
+function calcRange() {
+if (calcState.size > 2) return null;
+var range = calcPrices[calcState.service], span = range[1] - range[0];
+var low = range[0] + span * 0.6 * (calcState.size + calcState.cond) / 4;
+var high = low + span * 0.4;
+return [low, high].map(function(v, i) {
+var r = Math.round(v / 10) * 10 - 1;
+return i ? Math.min(r, range[1]) : Math.max(r, range[0]);
+});
+}
+
+function updateCalc() {
+var t = calcText[calcState.lang], range = calcRange();
+var price = range ? range[0] + '–' + range[1] + ' €' : t.ask;
+byId('c-price').textContent = price;
+var when = byId('c-when').value.split('-').reverse().join('.');
+var lines = [t.hello,
+t.service + ': ' + t.names[calcState.service],
+t.size + ': ' + t.sizes[calcState.size],
+t.cond + ': ' + t.conds[calcState.cond]];
+[['car', byId('c-car').value.trim()], ['when', when], ['note', byId('c-note').value.trim()]].forEach(function(f) {
+if (f[1]) lines.push(t[f[0]].replace(/ \(.*\)/, '') + ': ' + f[1]);
+});
+lines.push(t.estimate + ': ' + price);
+var body = encodeURIComponent(lines.join('\n'));
+byId('c-wa').href = 'https://wa.me/4917641528287?text=' + body;
+byId('c-mail').href = 'mailto:ostrowski.autodetailing@gmail.com?subject=' + encodeURIComponent(t.subject) + '&body=' + body.replace(/%0A/g, '%0D%0A');
+}
+
+function renderCalc(lang) {
+calcState.lang = lang;
+var t = calcText[lang], section = byId('preis'), contact = document.querySelector('#lang-' + lang + ' .contact-section');
+contact.parentNode.insertBefore(section, contact);
+section.querySelectorAll('[data-c]').forEach(function(el) { el.textContent = t[el.getAttribute('data-c')]; });
+byId('c-service').innerHTML = Object.keys(calcPrices).map(function(k) { return '<option value="' + k + '">' + t.names[k] + '</option>'; }).join('');
+byId('c-service').value = calcState.service;
+[['size', t.sizes], ['cond', t.conds]].forEach(function(g) {
+byId('c-' + g[0]).innerHTML = g[1].map(function(name, i) {
+return '<label><input type="radio" name="' + g[0] + '" value="' + i + '"' + (calcState[g[0]] === i ? ' checked' : '') + '><span>' + name + '</span></label>';
+}).join('');
+});
+updateCalc();
+}
+
+function calcSelect(service) {
+calcState.service = service;
+byId('c-service').value = service;
+updateCalc();
+}
+
+(function() {
+var d = new Date();
+byId('c-when').min = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// The calculator has its own WhatsApp button
+new IntersectionObserver(function(e) {
+document.querySelector('.wa-float').classList.toggle('hidden', e[0].isIntersecting);
+}, { rootMargin: '-20% 0px' }).observe(byId('preis'));
+byId('calc').addEventListener('submit', function(e) { e.preventDefault(); });
+byId('calc').addEventListener('input', function(e) {
+if (e.target.id === 'c-service') calcState.service = e.target.value;
+if (e.target.type === 'radio') calcState[e.target.name] = Number(e.target.value);
+updateCalc();
+});
+})();
 
 // ── PACKAGE DETAIL DATA ──
 const packageData = {
@@ -1617,6 +1807,7 @@ stepsHtml += '<li>' +
 });
 document.getElementById('modal-steps').innerHTML = stepsHtml;
 document.getElementById('modal-result').textContent = data.result;
+document.getElementById('modal-calc').onclick = function() { closeModal(); calcSelect(packageKey); };
 
 document.getElementById('modal-overlay').classList.add('open');
 document.body.style.overflow = 'hidden';
