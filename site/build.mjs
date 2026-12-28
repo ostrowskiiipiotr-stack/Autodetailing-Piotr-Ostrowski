@@ -15,11 +15,11 @@ function page([lang, path, , , locale]) {
   const t = texts[lang], p = t.packages, f = t.form, up = path ? '../' : '', wa = `https://wa.me/4917641528287?text=${encodeURIComponent(t.waText)}`;
   const from = Object.fromEntries(offered.map(o => [o.id, o.price[0]]));
   const time = o => (o.half ? p.half : o.days === 1 ? p.day : fill(p.days, { n: o.days }));
-  const data = { lang, t: f, services: Object.fromEntries(offered.map(o => [o.id, { name: o[lang].name, price: o.price }])), extras: extras.map(e => ({ id: e.id, price: e.price, from: e.from, only: e.only, name: e[lang] })) };
+  const data = { lang, t: f, services: Object.fromEntries(offered.map(o => [o.id, { name: o[lang].name, note: o[lang].note, price: o.price }])), extras: extras.map(e => ({ id: e.id, price: e.price, from: e.from, only: e.only, name: e[lang] })) };
   const business = { '@context': 'https://schema.org', '@type': 'LocalBusiness', name: 'Piotr Ostrowski Auto Detailing', url: HOME, image: HOME + 'icons/share.png', telephone: '+4917641528287', email: MAIL, priceRange: `${Math.min(...offered.map(o => o.price[0]))}–${Math.max(...offered.map(o => o.price[2]))} €`, address: { '@type': 'PostalAddress', postalCode: '22885', addressLocality: 'Barsbüttel', addressCountry: 'DE' }, sameAs: [INSTAGRAM] };
 
   const pack = o => `<article class="pack">
-<div class="pack-text"><h4>${esc(o[lang].name)}</h4><p>${esc(o[lang].text)}</p>
+<div class="pack-text"><h4>${esc(o[lang].name)}</h4><p>${esc(o[lang].text)}</p>${o[lang].note ? `<p class="note">${esc(o[lang].note)}</p>` : ''}
 <details><summary>${p.details}</summary><ul>${o[lang].items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></details></div>
 <dl class="prices">${o.price.map((n, i) => `<div><dt>${p.sizes[i]}</dt><dd>${n} €</dd></div>`).join('')}<div class="time"><dt>${p.time}</dt><dd>${time(o)}</dd></div></dl>
 <a class="button light" href="#termin" data-choose="${o.id}" aria-label="${esc(o[lang].name)}: ${p.choose}">${p.choose}</a>

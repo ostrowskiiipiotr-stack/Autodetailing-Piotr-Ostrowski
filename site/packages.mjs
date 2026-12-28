@@ -1,6 +1,6 @@
 // Packages and extras of the website in all languages. After a change run: npm run build
 // price: small car, medium car, SUV or van. days: how long the car stays, only for the text;
-// the calendar uses the settings of the panel. offered: false keeps a package off the website.
+// the calendar uses the settings of the panel. note: shown with the package and at the calendar. offered: false keeps a package off the website.
 export const groups = [
   { id: 'clean', de: 'Reinigung und Schutz', pl: 'Czyszczenie i ochrona', en: 'Cleaning and protection' },
   { id: 'paint', de: 'Politur und Keramik', pl: 'Polerowanie i ceramika', en: 'Polishing and ceramic' }
@@ -33,15 +33,15 @@ export const packages = [
   },
   {
     id: 'ceramicplus', group: 'paint', price: [749, 849, 999], days: 3,
-    de: { name: 'Keramik + One Step', text: 'Meine Empfehlung für gebrauchte Autos: erst polieren, dann langfristig schützen.', items: ['Handwäsche und gründliche Lackreinigung', 'Politur in einem Schritt', 'Lack entfettet und Keramik aufgetragen', 'Aushärtung in der Halle über Nacht', 'Schutz für 1 bis 3 Jahre, je nach Pflege', 'Scheiben, Kunststoffe und Reifen gepflegt'] },
-    pl: { name: 'Ceramika + One Step', text: 'Polecam do aut używanych: najpierw polerowanie, potem długa ochrona.', items: ['Mycie ręczne i dokładne oczyszczenie lakieru', 'Polerowanie w jednym etapie', 'Odtłuszczenie lakieru i nałożenie ceramiki', 'Utwardzanie w hali przez noc', 'Ochrona na 1 do 3 lat, zależnie od pielęgnacji', 'Pielęgnacja szyb, plastików i opon'] },
-    en: { name: 'Ceramic + one-step polish', text: 'My choice for used cars: polish first, then protect for the long term.', items: ['Hand wash and thorough paint decontamination', 'One polishing stage', 'Paint degreased and ceramic coating applied', 'Curing indoors overnight', 'Protection for 1 to 3 years, depending on care', 'Windows, plastics and tyres treated'] }
+    de: { name: 'Keramik + One Step', text: 'Meine Empfehlung für gebrauchte Autos: erst polieren, dann langfristig schützen.', note: 'Nur von Mai bis September, da die Beschichtung mindestens 10 °C braucht.', items: ['Handwäsche und gründliche Lackreinigung', 'Politur in einem Schritt', 'Lack entfettet und Keramik aufgetragen', 'Aushärtung in der Halle über Nacht', 'Schutz für 1 bis 3 Jahre, je nach Pflege', 'Scheiben, Kunststoffe und Reifen gepflegt'] },
+    pl: { name: 'Ceramika + One Step', text: 'Polecam do aut używanych: najpierw polerowanie, potem długa ochrona.', note: 'Tylko od maja do września, bo powłoka potrzebuje co najmniej 10 °C.', items: ['Mycie ręczne i dokładne oczyszczenie lakieru', 'Polerowanie w jednym etapie', 'Odtłuszczenie lakieru i nałożenie ceramiki', 'Utwardzanie w hali przez noc', 'Ochrona na 1 do 3 lat, zależnie od pielęgnacji', 'Pielęgnacja szyb, plastików i opon'] },
+    en: { name: 'Ceramic + one-step polish', text: 'My choice for used cars: polish first, then protect for the long term.', note: 'Only from May to September, because the coating needs at least 10 °C.', items: ['Hand wash and thorough paint decontamination', 'One polishing stage', 'Paint degreased and ceramic coating applied', 'Curing indoors overnight', 'Protection for 1 to 3 years, depending on care', 'Windows, plastics and tyres treated'] }
   },
   {
     id: 'ceramic', group: 'paint', price: [599, 699, 799], days: 2,
-    de: { name: 'Keramik für Neuwagen', text: 'Nur für neue oder frisch polierte Autos. Keramik versteckt keine Kratzer.', items: ['Handwäsche und gründliche Lackreinigung', 'Lack entfettet und Keramik aufgetragen', 'Aushärtung in der Halle über Nacht', 'Schutz für 1 bis 3 Jahre, je nach Pflege', 'Scheiben, Kunststoffe und Reifen gepflegt'] },
-    pl: { name: 'Ceramika na nowe auto', text: 'Tylko dla aut nowych albo świeżo polerowanych. Ceramika nie ukrywa rys.', items: ['Mycie ręczne i dokładne oczyszczenie lakieru', 'Odtłuszczenie lakieru i nałożenie ceramiki', 'Utwardzanie w hali przez noc', 'Ochrona na 1 do 3 lat, zależnie od pielęgnacji', 'Pielęgnacja szyb, plastików i opon'] },
-    en: { name: 'Ceramic for new cars', text: 'Only for new or freshly polished cars. Ceramic does not hide scratches.', items: ['Hand wash and thorough paint decontamination', 'Paint degreased and ceramic coating applied', 'Curing indoors overnight', 'Protection for 1 to 3 years, depending on care', 'Windows, plastics and tyres treated'] }
+    de: { name: 'Keramik für Neuwagen', text: 'Nur für neue oder frisch polierte Autos. Keramik versteckt keine Kratzer.', note: 'Nur von Mai bis September, da die Beschichtung mindestens 10 °C braucht.', items: ['Handwäsche und gründliche Lackreinigung', 'Lack entfettet und Keramik aufgetragen', 'Aushärtung in der Halle über Nacht', 'Schutz für 1 bis 3 Jahre, je nach Pflege', 'Scheiben, Kunststoffe und Reifen gepflegt'] },
+    pl: { name: 'Ceramika na nowe auto', text: 'Tylko dla aut nowych albo świeżo polerowanych. Ceramika nie ukrywa rys.', note: 'Tylko od maja do września, bo powłoka potrzebuje co najmniej 10 °C.', items: ['Mycie ręczne i dokładne oczyszczenie lakieru', 'Odtłuszczenie lakieru i nałożenie ceramiki', 'Utwardzanie w hali przez noc', 'Ochrona na 1 do 3 lat, zależnie od pielęgnacji', 'Pielęgnacja szyb, plastików i opon'] },
+    en: { name: 'Ceramic for new cars', text: 'Only for new or freshly polished cars. Ceramic does not hide scratches.', note: 'Only from May to September, because the coating needs at least 10 °C.', items: ['Hand wash and thorough paint decontamination', 'Paint degreased and ceramic coating applied', 'Curing indoors overnight', 'Protection for 1 to 3 years, depending on care', 'Windows, plastics and tyres treated'] }
   },
   {
     id: 'twostage', group: 'paint', price: [449, 529, 619], days: 3, offered: false,
@@ -51,9 +51,9 @@ export const packages = [
   },
   {
     id: 'complete', group: 'paint', price: [1049, 1199, 1399], days: 4, offered: false,
-    de: { name: 'Full-Paket', text: 'Politur in 2 Stufen, Keramik und Innenraum. Bitte mindestens 2 Wochen vorher anfragen.', items: ['Politur in 2 Stufen', 'Keramik für 1 bis 3 Jahre, je nach Pflege', 'Die ganze Innenreinigung', 'Motorraumreinigung inklusive'] },
-    pl: { name: 'Pakiet Full', text: 'Polerowanie w 2 etapach, ceramika i wnętrze. Rezerwacja co najmniej 2 tygodnie wcześniej.', items: ['Polerowanie w 2 etapach', 'Ceramika na 1 do 3 lat, zależnie od pielęgnacji', 'Pełne czyszczenie wnętrza', 'Czyszczenie komory silnika w cenie'] },
-    en: { name: 'Full package', text: 'Two-stage polish, ceramic and interior. Please book at least 2 weeks ahead.', items: ['Two-stage polish', 'Ceramic for 1 to 3 years, depending on care', 'The complete interior detail', 'Engine bay cleaning included'] }
+    de: { name: 'Full-Paket', text: 'Politur in 2 Stufen, Keramik und Innenraum. Bitte mindestens 2 Wochen vorher anfragen.', note: 'Nur von Mai bis September, da die Beschichtung mindestens 10 °C braucht.', items: ['Politur in 2 Stufen', 'Keramik für 1 bis 3 Jahre, je nach Pflege', 'Die ganze Innenreinigung', 'Motorraumreinigung inklusive'] },
+    pl: { name: 'Pakiet Full', text: 'Polerowanie w 2 etapach, ceramika i wnętrze. Rezerwacja co najmniej 2 tygodnie wcześniej.', note: 'Tylko od maja do września, bo powłoka potrzebuje co najmniej 10 °C.', items: ['Polerowanie w 2 etapach', 'Ceramika na 1 do 3 lat, zależnie od pielęgnacji', 'Pełne czyszczenie wnętrza', 'Czyszczenie komory silnika w cenie'] },
+    en: { name: 'Full package', text: 'Two-stage polish, ceramic and interior. Please book at least 2 weeks ahead.', note: 'Only from May to September, because the coating needs at least 10 °C.', items: ['Two-stage polish', 'Ceramic for 1 to 3 years, depending on care', 'The complete interior detail', 'Engine bay cleaning included'] }
   }
 ];
 

@@ -48,6 +48,7 @@ function showCalendar(keepMonth) {
 
 function showDay() {
   const free = freeDays(), n = calendar.services[state.service]?.days || 1, last = state.date && addDays(state.date, n - 1), late = calendar.afternoon.includes(state.date), notes = [];
+  if (services[state.service].note && !state.date) notes.push(services[state.service].note);
   const short = iso => day(iso, { weekday: 'short', day: 'numeric', month: 'numeric' });
   if (!free.length) notes.push(t.full);
   else if (n > 1) notes.push(state.date ? fill(t.stay, { n, a: short(state.date), b: short(last) }).replace(/\.*$/, '.') : fill(t.length, { n }));

@@ -159,7 +159,7 @@ async function loadCalendar() {
   $('holidays').checked = c.holidays;
   $('packages').replaceChildren(...Object.entries(SERVICES).map(([key, name]) => el('details', { className: 'package' }, el('summary', {}, name, el('span', { className: 'meta', textContent: ` ${c.packages[key].days} ${c.packages[key].days === 1 ? 'dzień' : 'dni'}` })),
     ...[['days', 'Ile dni', 1, 14], ['perDay', 'Ile takich aut w jeden dzień', 1, 4], ['notice', 'Najwcześniej za ile dni', 0, 90]].map(([k, label, min, max]) => el('label', {}, label, el('input', { type: 'number', name: k, min, max, value: c.packages[key][k], required: true, inputMode: 'numeric' }))),
-    ...[['friday', 'Może zacząć się w piątek po pracy'], ['leave', 'Biorę na to wolne w pracy']].map(([k, label]) => el('label', {}, label, el('input', { type: 'checkbox', name: k, checked: c.packages[key][k] }))),
+    ...[['friday', 'Może zacząć się w piątek po pracy'], ['leave', 'Biorę na to wolne w pracy'], ['warm', 'Tylko od maja do września']].map(([k, label]) => el('label', {}, label, el('input', { type: 'checkbox', name: k, checked: c.packages[key][k] }))),
     el('p', { className: 'meta', textContent: c.next[key].length ? 'Najbliższe terminy: ' + c.next[key].map(d => day(d).slice(0, 6)).join(', ') : 'Brak wolnych terminów przez pół roku' }))));
   const g = c.google;
   $('google-text').textContent = !g.connected ? 'Niepołączony. Po połączeniu każdy wpis w Kalendarzu Google zajmie ten dzień na stronie.' :

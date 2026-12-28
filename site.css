@@ -51,6 +51,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pack { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 12px 36px; padding: 26px 0; border-bottom: 1px solid var(--line); }
 .pack h4 { font-size: 22px; letter-spacing: -.01em; }
 .pack p { max-width: 46ch; margin-top: 6px; color: var(--muted); font-size: 16px; }
+.pack .note { color: var(--ink); font-weight: 500; }
 .pack summary { display: inline-block; padding: 8px 0; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }

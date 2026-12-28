@@ -5,13 +5,14 @@ import { HttpError, json, addDays, berlinDate, getSetting, isDate, putSetting } 
 
 const DAYS_AHEAD = 180, FRIDAY = 5;
 // days: how long the car stays; friday: can start on Friday after work; perDay: how many of these cars fit into one full day;
-// notice: days in advance; leave: the owner takes time off for it, so every weekday is possible
-const usual = { days: 1, friday: false, perDay: 1, notice: 0, leave: false };
+// notice: days in advance; leave: the owner takes time off for it, so every weekday is possible;
+// warm: only from May to September, because a ceramic coating needs 10 °C and the hall has no heating
+const usual = { days: 1, friday: false, perDay: 1, notice: 0, leave: false, warm: false };
 const PACKAGES = {
-  interior: usual, exterior: { ...usual, friday: true, perDay: 2 }, full: { ...usual, days: 2 }, ceramic: { ...usual, days: 2 }, ceramicplus: { ...usual, days: 3, friday: true },
+  interior: usual, exterior: { ...usual, friday: true, perDay: 2 }, full: { ...usual, days: 2 }, ceramic: { ...usual, days: 2, warm: true }, ceramicplus: { ...usual, days: 3, friday: true, warm: true },
   onestep: { ...usual, days: 2 }, twostage: { ...usual, days: 3, friday: true }, multistage: { ...usual, days: 4, notice: 14, leave: true },
   // Polishing, coating and interior together. Not offered on the website yet.
-  complete: { ...usual, days: 4, notice: 14, leave: true }
+  complete: { ...usual, days: 4, notice: 14, leave: true, warm: true }
 };
 const DEFAULTS = { weekdays: [5, 6, 0], holidays: true, fridayFrom: '14:00', perDay: 1, noticeDays: 1, packages: PACKAGES };
 const ICAL_URL = /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^/\s?#]+\/private-[\w-]+\/basic\.ics$/;
@@ -102,13 +103,14 @@ export async function availability(env, fresh) {
   if (cfg.holidays) [0, 1].forEach(n => holidays(Number(from.slice(0, 4)) + n).forEach(d => added.add(d)));
   const fits = (d, share) => !closed.has(d) && (count.get(d) || 0) + share <= cfg.perDay;
   const open = d => added.has(d) || cfg.weekdays.includes(weekday(d));
+  const mild = d => d.slice(5) >= '05-01' && d.slice(5) <= '09-30';
   const afterWork = d => weekday(d) === FRIDAY && !added.has(d);
   // After work there is time for one car only
   const share = (name, d) => (cfg.packages[name].days > 1 || afterWork(d) ? 1 : 1 / cfg.packages[name].perDay);
   const days = range(from, DAYS_AHEAD - cfg.noticeDays + 1), services = {};
   for (const [name, p] of Object.entries(cfg.packages)) {
     const first = berlinDate(Math.max(cfg.noticeDays, p.notice));
-    services[name] = { days: p.days, dates: days.filter(d => d >= first && (p.leave || (open(d) && (p.friday || !afterWork(d)))) && range(d, p.days).every(x => fits(x, share(name, d)) && (p.leave || open(x)))) };
+    services[name] = { days: p.days, dates: days.filter(d => d >= first && (p.leave || (open(d) && (p.friday || !afterWork(d)))) && range(d, p.days).every(x => fits(x, share(name, d)) && (p.leave || open(x)) && (!p.warm || mild(x)))) };
   }
   return { services, share, afternoon: days.filter(d => afterWork(d) && open(d)), fridayFrom: cfg.fridayFrom, perDay: cfg.perDay };
 }
@@ -132,7 +134,7 @@ export async function calendarRoute(path, method, env, body) {
     for (const name of Object.keys(PACKAGES)) {
       const p = body.packages?.[name];
       if (!p || !int(p.days, 1, 14) || !int(p.perDay, 1, 4) || !int(p.notice, 0, 90)) throw new HttpError(400, 'invalid');
-      packages[name] = { days: p.days, friday: p.friday === true, perDay: p.perDay, notice: p.notice, leave: p.leave === true };
+      packages[name] = { days: p.days, friday: p.friday === true, perDay: p.perDay, notice: p.notice, leave: p.leave === true, warm: p.warm === true };
     }
     if (!weekdays || !int(body.perDay, 1, 10) || !int(body.noticeDays, 0, 30) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.fridayFrom)) throw new HttpError(400, 'invalid');
     await putSetting(env, 'calendar', { weekdays, packages, perDay: body.perDay, noticeDays: body.noticeDays, fridayFrom: body.fridayFrom, holidays: body.holidays === true });
