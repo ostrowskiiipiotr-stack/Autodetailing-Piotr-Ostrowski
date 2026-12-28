@@ -1,7 +1,7 @@
 // Register of tools, receipts and orders, and the photos and PDF files of every record. Amounts are whole cents.
 import { HttpError, json, isDate, unb64url } from './util.js';
 import { saveCost } from './finance.js';
-import { receiveOrder } from './supplies.js';
+import { itemQty, packSize, receiveOrder } from './supplies.js';
 
 // Tables whose records can have files
 const OWNERS = ['tools', 'purchases', 'stock', 'costs', 'jobs'];
@@ -36,14 +36,33 @@ async function saveTool(env, id, body) {
   return save(env, 'tools', id, t);
 }
 
+// Products of an order that the stock does not know yet: the owner picks one or adds it as new
+async function linkItems(env, purchase, links) {
+  for (const link of links.slice(0, 60)) {
+    const item = await env.DB.prepare('SELECT * FROM order_items WHERE id = ? AND purchase_id = ? AND stock_id IS NULL').bind(String(link?.item), purchase).first();
+    if (!item) continue;
+    const size = packSize(item.name), fresh = { id: crypto.randomUUID(), unit: size?.unit || 'Stk', pack: size?.size || 1 };
+    const s = link.stock_id === 'new' ? fresh : await env.DB.prepare('SELECT id, unit, pack FROM stock WHERE id = ?').bind(String(link.stock_id)).first();
+    if (!s) throw invalid();
+    await env.DB.batch([
+      ...(s === fresh ? [env.DB.prepare('INSERT INTO stock (id, created_at, updated_at, name, unit, qty, min_qty, note, price, pack, remind) VALUES (?1, ?2, ?2, ?3, ?4, 0, 0, \'\', 0, ?5, 0)').bind(s.id, now(), item.name.slice(0, 80), s.unit, s.pack)] : []),
+      // "received" starts again, so a delivered order still puts this product into the stock
+      env.DB.prepare('UPDATE order_items SET stock_id = ?, qty = ?, received = 0 WHERE id = ?').bind(s.id, itemQty(item.name, item.packs, s), item.id)
+    ]);
+  }
+}
+
 async function savePurchase(env, id, body) {
   const p = { kind: body.kind, date: body.date, shop: text(body.shop, 80), text: text(body.text, 200), number: text(body.number, 60), amount: body.amount, delivered: body.delivered === true ? 1 : 0, note: text(body.note, 500) };
   if (!['receipt', 'order', 'other'].includes(p.kind) || !isDate(p.date) || !p.shop || !cents(p.amount)) throw invalid();
-  const old = id ? await env.DB.prepare('SELECT cost_id FROM purchases WHERE id = ?').bind(id).first() : { cost_id: null };
+  const old = id ? await env.DB.prepare('SELECT cost_id, status FROM purchases WHERE id = ?').bind(id).first() : { cost_id: null };
   if (!old) throw new HttpError(404, 'not_found');
+  // An order that the owner counts as a cost is paid, whatever the shop wrote last
+  if (body.category && old.status === 'unpaid') p.status = 'paid';
   // The category says that the amount counts as a cost
   p.cost_id = body.category ? await saveCost(env, old.cost_id, { date: p.date, category: body.category, text: [p.shop, p.text].filter(Boolean).join(': '), amount: p.amount }) : null;
   const saved = await save(env, 'purchases', id, p);
+  if (id && Array.isArray(body.links)) await linkItems(env, id, body.links);
   if (id) await env.DB.batch(receiveOrder(env, id, !!p.delivered));
   if (old.cost_id && !p.cost_id) await env.DB.prepare('DELETE FROM costs WHERE id = ?').bind(old.cost_id).run();
   return saved;
@@ -89,7 +108,7 @@ export async function purchasesRoute(path, method, env, body) {
     if (!id && method === 'GET') {
       const [list, items] = await env.DB.batch([
         env.DB.prepare('SELECT p.*, c.category FROM purchases p LEFT JOIN costs c ON c.id = p.cost_id ORDER BY p.date DESC, p.created_at DESC'),
-        env.DB.prepare('SELECT i.purchase_id, i.stock_id, i.name, i.packs, i.qty, i.amount, s.unit FROM order_items i LEFT JOIN stock s ON s.id = i.stock_id ORDER BY i.rowid')
+        env.DB.prepare('SELECT i.id, i.purchase_id, i.stock_id, i.name, i.packs, i.qty, i.amount, s.unit FROM order_items i LEFT JOIN stock s ON s.id = i.stock_id ORDER BY i.rowid')
       ]);
       const of = Map.groupBy(items.results, i => i.purchase_id);
       return json({ purchases: list.results.map(p => ({ ...p, items: of.get(p.id) || [] })) });

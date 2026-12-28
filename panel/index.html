@@ -203,7 +203,7 @@
 <ul id="order-list" class="orders"></ul>
 <p id="order-sum" class="lead"></p>
 <div id="order-actions"><div class="actions"><button id="order-done" class="primary">Zamówione, zapisz</button><button id="order-copy" class="secondary">Kopiuj listę</button></div>
-<p class="hint">Dodaj produkty do koszyka w sklepie przyciskiem „Otwórz w sklepie”. Gdy zapłacisz, kliknij „Zamówione, zapisz”. Po dostawie zaznacz w zamówieniu „Dostarczone”, wtedy produkty dodadzą się do magazynu.</p></div>
+<p class="hint">Dodaj produkty do koszyka w sklepie przyciskiem „Otwórz w sklepie”. <span id="order-how"></span> Po dostawie zaznacz w zamówieniu „Dostarczone”, wtedy produkty dodadzą się do magazynu.</p></div>
 </div>
 <div id="stock-use" hidden>
 <p>Tyle zużywasz na jedno średnie auto. Gdy klikniesz w zleceniu „Zrobione”, aplikacja odejmie te ilości z magazynu.</p>
@@ -216,6 +216,7 @@
 <div class="parts" role="group" aria-label="Rodzaj"><button data-kind="receipt">Rachunki</button><button data-kind="order">Zamówienia</button><button data-kind="other">Inne</button></div>
 <label for="purchase-search" class="sr">Szukaj dokumentu</label><input id="purchase-search" type="search" placeholder="Szukaj po sklepie, produkcie lub numerze" hidden>
 <ul id="purchase-list" class="menu"></ul>
+<p id="purchase-mail" class="hint" hidden>Zamówienia z Detailing House mogą zapisywać się same z maila sklepu. <button type="button" data-open="settings">Włącz w Ustawieniach</button></p>
 <p class="hint">Papierowe rachunki trzymaj dalej w segregatorze. Zdjęcie jest kopią na wypadek, gdy papier wyblaknie albo zginie.</p>
 </section>
 <section id="tools" hidden>
@@ -265,6 +266,18 @@
 <p class="hint">Jeśli w tym roku wystawiałeś już rachunki ręcznie, wpisz kolejny numer.</p>
 <button class="primary">Zapisz</button>
 </form></div>
+<div class="panel" id="mail-panel"><h2>Zamówienia z maila sklepu</h2>
+<p id="mail-text"></p>
+<div id="mail-code" hidden><p>Kod z Gmaila: <strong id="mail-number"></strong></p>
+<p><a id="mail-link" class="secondary" target="_blank" rel="noopener">Potwierdź w Gmailu</a></p></div>
+<details id="mail-steps"><summary>Jak to włączyć</summary>
+<p>Zrób to raz na laptopie. Aplikacja Gmail na telefonie nie ma tych ustawień.</p>
+<ol class="steps"><li>Otwórz mail.google.com, kliknij koło zębate, potem „Zobacz wszystkie ustawienia”.</li>
+<li>W zakładce „Przekazywanie i POP/IMAP” kliknij „Dodaj adres do przekazywania” i wklej adres:<br><strong id="mail-address" class="address"></strong><br><button type="button" id="mail-copy" class="secondary">Kopiuj adres</button></li>
+<li>Po chwili nad tą instrukcją pojawi się kod. Wpisz go w Gmailu i kliknij „Zweryfikuj”. Zostaw zaznaczone „Wyłącz przekazywanie”, żeby Gmail nie wysyłał wszystkich maili.</li>
+<li>W zakładce „Filtry i zablokowane adresy” kliknij „Utwórz nowy filtr”. W polu „Od” wklej:<br><strong class="address">kontakt@detailing-house.pl OR biuro@detailing-house.pl</strong><br><button type="button" id="mail-copy-from" class="secondary">Kopiuj</button></li>
+<li>Kliknij „Utwórz filtr”, zaznacz „Przekaż dalej do”, wybierz ten adres i jeszcze raz kliknij „Utwórz filtr”.</li></ol>
+<p>Starsze zamówienie dodasz, gdy otworzysz mail ze sklepu i prześlesz go dalej na ten adres.</p></details></div>
 <div class="panel"><h2>Miejsce na zdjęcia</h2>
 <p id="storage-text"></p></div>
 <div class="panel real"><h2>Logowanie</h2>
@@ -338,6 +351,7 @@
 <p id="purchase-msg" class="msg" role="alert"></p>
 <label>Rodzaj<select id="purchase-kind"></select></label>
 <dl id="purchase-items" class="lines" hidden></dl>
+<div id="purchase-links" hidden></div>
 <div id="purchase-files" class="files"></div>
 <label>Sklep lub firma<input id="purchase-shop" maxlength="80" required></label>
 <label>Co kupiłeś lub zamówiłeś<input id="purchase-text" maxlength="200"></label>

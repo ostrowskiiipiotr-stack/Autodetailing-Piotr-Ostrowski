@@ -83,22 +83,25 @@ async function loadStorage() {
 /* Receipts and orders */
 const KINDS = { receipt: 'Rachunek ze sklepu', order: 'Zamówienie', other: 'Inny dokument' };
 const NO_PURCHASES = { receipt: 'Nie ma jeszcze rachunków. Kliknij „Dodaj” i zrób zdjęcie rachunku.', order: 'Nie ma jeszcze zamówień.', other: 'Tu możesz trzymać na przykład umowy, ubezpieczenie i karty gwarancyjne.' };
+let orderMail = {};
+const ORDER_STATES = { unpaid: ['Nieopłacone', 'off'], cancelled: ['Anulowane', 'off'] };
 let purchases = [], purchaseKind = 'receipt', editedPurchase = null;
 const typedMoney = id => ($(id).value.trim() ? cents($(id).value) : 0);
 const moneyField = n => (n ? (n / 100).toFixed(2).replace('.', ',') : '');
 function showPurchases() {
   const q = $('purchase-search').value.trim().toLowerCase(), all = purchases.filter(p => p.kind === purchaseKind), list = all.filter(p => [p.shop, p.text, p.number, p.note].join(' ').toLowerCase().includes(q));
   document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === purchaseKind));
+  $('purchase-mail').hidden = purchaseKind !== 'order' || !orderMail.address || !!orderMail.last;
   $('purchase-search').hidden = all.length < 6 && !q;
   $('purchase-list').replaceChildren(...(list.length ? list.map(p => el('li', {}, el('button', { onclick: e => run(e.currentTarget, () => openPurchase(p)) },
     rowPhoto('purchases', p.id, 'invoice'),
     el('span', {}, p.shop, el('small', { textContent: [p.text, p.number].filter(Boolean).join(' · ') }), el('small', { textContent: day(p.date) })),
     el('span', { className: 'end' }, p.amount ? el('span', { className: 'price', textContent: euro(p.amount) }) : null,
-      p.kind === 'order' ? badge(p.delivered ? ['Dostarczone', 'good'] : ['W drodze', 'wait']) : p.kind === 'receipt' && !filesOf('purchases', p.id).length ? badge(['Bez zdjęcia', 'off']) : null)))) :
+      p.kind === 'order' ? badge(p.delivered ? ['Dostarczone', 'good'] : ORDER_STATES[p.status] || ['W drodze', 'wait']) : p.kind === 'receipt' && !filesOf('purchases', p.id).length ? badge(['Bez zdjęcia', 'off']) : null)))) :
     [el('li', { className: 'empty', textContent: q ? 'Niczego nie znaleziono.' : NO_PURCHASES[purchaseKind] })]));
 }
 async function loadPurchases() {
-  [{ purchases }] = await Promise.all([api('admin/purchases'), loadFiles('purchases')]);
+  [{ purchases }, orderMail] = await Promise.all([api('admin/purchases'), api('admin/order-mail'), loadFiles('purchases')]);
   showPurchases();
 }
 $('purchase-search').oninput = showPurchases;
@@ -107,7 +110,14 @@ function showPurchaseFields() {
   $('purchase-delivered').parentElement.hidden = $('purchase-kind').value !== 'order';
   $('purchase-category').parentElement.hidden = !$('purchase-cost').checked;
 }
-function openPurchase(p) {
+// Asks once where a product goes that the stock does not know. The next order remembers it.
+function linkRow(item, products) {
+  const pick = el('select', {}, el('option', { value: '', textContent: 'Nie dodawaj do magazynu' }), el('option', { value: 'new', textContent: 'Dodaj jako nowy produkt' }), ...products.map(s => el('option', { value: s.id, textContent: s.name })));
+  pick.dataset.item = item.id;
+  return el('label', {}, 'Magazyn: ' + item.name, pick);
+}
+async function openPurchase(p) {
+  const open = (p?.items || []).filter(i => !i.stock_id), products = open.length ? (await api('admin/stock')).stock : [];
   editedPurchase = p || null;
   const v = p || { kind: purchaseKind, date: berlinToday(), shop: '', text: '', number: '', amount: 0, category: purchaseKind === 'receipt' ? 'supplies' : null, note: '' };
   $('purchase-title').textContent = p ? KINDS[p.kind] : 'Nowy dokument';
@@ -120,6 +130,8 @@ function openPurchase(p) {
   $('purchase-delivered').checked = !!v.delivered;
   $('purchase-items').hidden = !p?.items?.length;
   $('purchase-items').replaceChildren(...(p?.items || []).map(i => el('div', {}, el('dt', { textContent: (i.packs > 1 ? i.packs + ' × ' : '') + i.name }), el('dd', { textContent: i.amount ? euro(i.amount) : i.unit ? amountUnit(i.qty, i.unit) : '' }))));
+  $('purchase-links').hidden = !open.length;
+  $('purchase-links').replaceChildren(...open.map(i => linkRow(i, products)));
   $('purchase-arrive').hidden = $('purchase-items').hidden;
   $('purchase-delete').hidden = !p;
   showFiles($('purchase-files'), 'purchases', p?.id);
@@ -137,7 +149,8 @@ $('purchase-dialog').firstElementChild.onsubmit = e => {
   run(e.submitter, async () => {
     const text = k => $('purchase-' + k).value, counts = $('purchase-cost').checked, amount = typedMoney('purchase-amount');
     if (counts && !amount) throw new ApiError('Wpisz kwotę albo odznacz „Policz jako koszt”.');
-    const body = { kind: text('kind'), shop: text('shop'), text: text('text'), date: text('date'), number: text('number'), note: text('note'), amount, category: counts ? text('category') : null, delivered: $('purchase-delivered').checked };
+    const body = { kind: text('kind'), shop: text('shop'), text: text('text'), date: text('date'), number: text('number'), note: text('note'), amount, category: counts ? text('category') : null, delivered: $('purchase-delivered').checked,
+      links: [...document.querySelectorAll('#purchase-links select')].filter(s => s.value).map(s => ({ item: s.dataset.item, stock_id: s.value })) };
     const { id } = await api('admin/purchases' + (editedPurchase ? '/' + editedPurchase.id : ''), editedPurchase ? 'PUT' : 'POST', body);
     editedPurchase = { ...editedPurchase, id };
     await saveFiles($('purchase-files'), 'purchases', id);
@@ -153,6 +166,26 @@ $('purchase-delete').onclick = e => run(e.target, async () => {
   $('purchase-dialog').close();
   await reloadView();
 }, $('purchase-msg'));
+
+/* Orders from the e-mails of the shop */
+async function loadOrderMail() {
+  orderMail = await api('admin/order-mail');
+  const { address, code, link, last } = orderMail;
+  $('mail-panel').hidden = !address;
+  if (!address) return;
+  $('mail-text').textContent = last ? `Działa. Ostatni mail ze sklepu przyszedł ${new Date(last).toLocaleString('pl', { dateStyle: 'long', timeStyle: 'short' })}.` : 'Zamówienia z Detailing House zapiszą się same: produkty, ceny, wpłata i rachunek PDF.';
+  $('mail-code').hidden = !code && !link;
+  $('mail-number').textContent = code || 'brak, użyj przycisku';
+  $('mail-link').hidden = !link;
+  $('mail-link').href = link || '';
+  $('mail-address').textContent = address;
+  $('mail-steps').open = !last;
+}
+const copyText = text => e => run(e.target, async () => { await navigator.clipboard.writeText(text()); say('Skopiowane.'); });
+$('mail-copy').onclick = copyText(() => orderMail.address);
+$('mail-copy-from').onclick = copyText(() => 'kontakt@detailing-house.pl OR biuro@detailing-house.pl');
+// The code arrives while the page is open
+setInterval(() => { if (currentView === 'settings' && !document.hidden && !$('app').hidden && orderMail.address && !orderMail.last && !orderMail.code) loadOrderMail().catch(() => {}); }, 10000);
 
 /* Tools */
 const TOOL_STATES = { used: 'W użyciu', repair: 'W naprawie', gone: 'Sprzedane lub wyrzucone' };

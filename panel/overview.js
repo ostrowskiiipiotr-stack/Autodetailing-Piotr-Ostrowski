@@ -24,7 +24,7 @@ async function loadHome() {
   $('home-date').textContent = capital(longDay(today));
 
   const open = bookings.filter(b => !b.job_id), waiting = open.filter(b => b.status === 'new'), past = open.filter(b => b.status === 'confirmed' && lastDay(b.date, b.days) < today);
-  const late = jobs.filter(j => j.status === 'planned' && lastDay(j.date, j.days) < today), unbilled = jobs.filter(j => j.status === 'done' && !j.invoice_id), buy = products.filter(toBuy), onTheWay = bought.purchases.filter(p => p.kind === 'order' && !p.delivered);
+  const late = jobs.filter(j => j.status === 'planned' && lastDay(j.date, j.days) < today), unbilled = jobs.filter(j => j.status === 'done' && !j.invoice_id), buy = products.filter(toBuy), onTheWay = bought.purchases.filter(p => p.kind === 'order' && !p.delivered && !ORDER_STATES[p.status]);
   const names = rows => rows.slice(0, 3).map(r => r.car || r.name || r.shop).join(', ') + (rows.length > 3 ? ` i ${rows.length - 3} więcej` : '');
   const task = (sign, title, text, n, action) => el('li', {}, el('button', { onclick: action }, icon(sign), el('span', {}, title, el('small', { textContent: text })), n ? el('span', { className: 'count', textContent: n }) : null, icon('next')));
   const jobTask = (sign, title, rows) => (rows.length ? [task(sign, title, names(rows), rows.length, () => (rows.length === 1 ? openDetail(rows[0].id) : openTab('jobs')))] : []);

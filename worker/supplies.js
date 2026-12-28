@@ -9,7 +9,7 @@ export const SERVICE_STAGES = {
 };
 const STAGES = ['wash', 'protect', 'interior', 'decon', 'polish', 'finish', 'coat', 'engine'];
 const SIZE_FACTOR = [0.85, 1, 1.25, 1.6];
-const SHOP = 'Detailing House';
+export const SHOP = 'Detailing House';
 const now = () => new Date().toISOString();
 const invalid = () => new HttpError(400, 'invalid');
 
@@ -52,7 +52,7 @@ export async function readStock(env) {
   const [stock, jobs, coming] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM stock ORDER BY name COLLATE NOCASE'),
     env.DB.prepare("SELECT items, size FROM jobs WHERE status = 'planned' AND used = 0"),
-    env.DB.prepare("SELECT i.stock_id, SUM(i.qty) AS qty FROM order_items i JOIN purchases p ON p.id = i.purchase_id WHERE i.received = 0 AND p.delivered = 0 AND i.stock_id IS NOT NULL GROUP BY i.stock_id")
+    env.DB.prepare("SELECT i.stock_id, SUM(i.qty) AS qty FROM order_items i JOIN purchases p ON p.id = i.purchase_id WHERE i.received = 0 AND p.delivered = 0 AND p.status NOT IN ('unpaid', 'cancelled') AND i.stock_id IS NOT NULL GROUP BY i.stock_id")
   ]);
   const recipes = await readRecipes(env), planned = new Map(), onTheWay = new Map(coming.results.map(c => [c.stock_id, c.qty]));
   for (const j of jobs.results) for (const n of usualUse({ ...j, items: JSON.parse(j.items) }, recipes)) planned.set(n.stock_id, (planned.get(n.stock_id) || 0) + n.qty);
@@ -69,7 +69,17 @@ async function saveRecipe(env, stage, items) {
   ]);
 }
 
-const insertItem = (env, purchase, i) => env.DB.prepare('INSERT INTO order_items (id, purchase_id, stock_id, name, packs, qty, amount) VALUES (?, ?, ?, ?, ?, ?, ?)')
+// Content of one package as the shop writes it in the name, in ml or g: "1L", "0,5L", "3x50g"
+export function packSize(name) {
+  const m = [...name.matchAll(/(?:(\d+) ?x ?)?(\d+(?:[.,]\d+)?) ?(ml|l|kg|g)\b/gi)].at(-1);
+  if (!m) return null;
+  const unit = m[3].toLowerCase(), large = unit === 'l' || unit === 'kg';
+  return { unit: unit === 'ml' || unit === 'l' ? 'ml' : 'g', size: Number(m[1] || 1) * Number(m[2].replace(',', '.')) * (large ? 1000 : 1) };
+}
+// Quantity for the stock. The size in the name counts, because the shop may have sold another package than usual.
+export const itemQty = (name, packs, s) => { const p = packSize(name); return packs * (p?.unit === s.unit && p.size ? p.size : s.pack); };
+
+export const insertItem = (env, purchase, i) => env.DB.prepare('INSERT INTO order_items (id, purchase_id, stock_id, name, packs, qty, amount) VALUES (?, ?, ?, ?, ?, ?, ?)')
   .bind(crypto.randomUUID(), purchase, i.stock_id, i.name, i.packs, i.qty, i.amount || 0);
 
 // Writes the ordered list down as an order that is on its way. The amount is an estimate until the owner corrects it.

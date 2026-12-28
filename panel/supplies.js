@@ -22,6 +22,9 @@ function showOrder() {
   }) : [el('li', { className: 'empty', textContent: 'Nic nie trzeba zamawiać. Produkt trafi tu sam, gdy się kończy albo gdy nie wystarczy go na zaplanowane zlecenia.' })]));
   $('order-sum').textContent = chosen.length ? `Razem około ${euro(Math.round(sum))}${chosen.some(s => !s.price) ? ', bez produktów, które nie mają ceny' : ''}.` : '';
   $('order-actions').hidden = !chosen.length;
+  // With the shop's e-mails the order saves itself, and a second entry would count it twice
+  $('order-done').hidden = !!orderMail.last;
+  $('order-how').textContent = orderMail.last ? 'Gdy zapłacisz, zamówienie zapisze się samo z maila sklepu.' : 'Gdy zapłacisz, kliknij „Zamówione, zapisz”.';
 }
 $('order-copy').onclick = e => run(e.target, async () => {
   await navigator.clipboard.writeText(stock.filter(packsToOrder).map(s => `${packsToOrder(s)} × ${s.name}`).join('\n'));
@@ -33,7 +36,7 @@ $('order-done').onclick = e => run(e.target, async () => {
   const { id } = await api('admin/order', 'POST', { items });
   purchaseKind = 'order';
   await openTab('purchases');
-  openPurchase(purchases.find(p => p.id === id));
+  await openPurchase(purchases.find(p => p.id === id));
   say('Zamówienie zapisane. Jeśli chcesz, wpisz teraz numer i dokładną kwotę.', false, $('purchase-msg'));
 });
 

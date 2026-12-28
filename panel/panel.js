@@ -287,7 +287,7 @@ $('install-btn').onclick = async () => {
 showInstall();
 
 /* Views */
-const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings(), loadStorage()]) };
+const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings(), loadStorage(), loadOrderMail()]) };
 let currentView = '';
 const reloadView = () => loaders[currentView]();
 // On a phone the views without a button of their own belong to "Więcej"

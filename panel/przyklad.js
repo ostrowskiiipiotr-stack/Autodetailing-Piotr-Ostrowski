@@ -49,7 +49,8 @@ function demoData() {
     costs: [{ id: 'k1', date: today, category: 'tools', text: 'Mustershop: Poliermaschine', amount: 19480, stock_id: null, stock_qty: null }, { id: 'k2', date: d(-1), category: 'car', text: 'Paliwo', amount: 6000, stock_id: null, stock_qty: null }],
     purchases: [
       { id: 'p1', kind: 'receipt', date: today, shop: 'Mustershop', text: 'Poliermaschine', number: '1042', amount: 19480, delivered: 0, note: '', cost_id: 'k1' },
-      { id: 'p2', kind: 'order', date: d(-1), shop: 'Beispiel-Versand', text: 'Pady polerskie, 6 sztuk', number: 'B-20418', amount: 5490, delivered: 0, note: '', cost_id: null, items: [{ stock_id: null, name: 'Pady polerskie', packs: 6, qty: 6, amount: 5490 }] },
+      { id: 'p2', kind: 'order', date: d(-1), shop: 'Beispiel-Versand', text: 'Pady polerskie, 6 sztuk', number: 'B-20418', amount: 5490, delivered: 0, note: '', cost_id: null, items: [{ id: 'i1', stock_id: null, name: 'Pady polerskie', packs: 6, qty: 6, amount: 5490 }] },
+      { id: 'p4', kind: 'order', date: d(-4), shop: 'Detailing House', text: 'Piana aktywna 5L, Interior Cleaner 5L', number: '10001', amount: 5950, delivered: 0, status: 'paid', note: 'W sklepie: 255,46 zł, kurs 4,2935 (NBP).', cost_id: null, items: [{ id: 'i2', stock_id: 's4', name: 'Piana aktywna 5L', packs: 1, qty: 5000, amount: 2450, unit: 'ml' }, { id: 'i3', stock_id: 's2', name: 'Interior Cleaner 5L', packs: 1, qty: 5000, amount: 3500, unit: 'ml' }] },
       { id: 'p3', kind: 'other', date: d(-30), shop: 'Muster Versicherung', text: 'Ubezpieczenie działalności', number: 'V-77', amount: 0, delivered: 0, note: 'Odnowić za rok', cost_id: null }],
     tools: [
       { id: 't1', name: 'Polerka', brand: 'Muster Pro 15', serial: 'MP15-004217', date: today, price: 19480, shop: 'Mustershop', warranty: d(730), status: 'used', note: '', purchase_id: 'p1' },
@@ -168,7 +169,15 @@ function demoAnswer(s, path, method, body) {
     return { id: order.id };
   }
   if (area === 'tools') return get ? { tools: s.tools } : save(s.tools);
+  if (area === 'order-mail') return { address: 'zamowienia-przyklad@example.com', code: null, link: null, last: s.today + 'T08:15:00Z' };
   if (area === 'purchases') {
+    for (const { item, stock_id } of body?.links || []) {
+      const i = find(s.purchases, id).items.find(x => x.id === item);
+      if (stock_id === 'new') s.stock.push({ id: i.stock_id = fresh(), name: i.name, unit: 'Stk', pack: 1, qty: 0, min_qty: 0, price: i.amount / i.qty, note: '', link: '', buy: null, remind: 0 });
+      else { const p = find(s.stock, stock_id); i.stock_id = stock_id; i.qty = i.packs * p.pack; }
+      i.unit = find(s.stock, i.stock_id).unit;
+    }
+    delete body?.links;
     if (get) return { purchases: s.purchases.map(p => ({ ...p, category: find(s.costs, p.cost_id)?.category || null })) };
     const old = id && find(s.purchases, id);
     if (old?.cost_id) s.costs = s.costs.filter(c => c.id !== old.cost_id);

@@ -119,8 +119,9 @@ function showStock() {
     [el('p', { className: 'empty', textContent: stock.length ? 'Nie ma takiego produktu.' : 'Magazyn jest pusty. Dodaj środki, których używasz, a aplikacja pokaże, co się kończy.' })]));
 }
 async function loadStock() {
-  const [list, recipes] = await Promise.all([api('admin/stock'), api('admin/recipes'), loadFiles('stock')]);
+  const [list, recipes, mail] = await Promise.all([api('admin/stock'), api('admin/recipes'), api('admin/order-mail'), loadFiles('stock')]);
   ({ stock } = list);
+  orderMail = mail;
   showStock();
   showOrder();
   showRecipes(recipes);
