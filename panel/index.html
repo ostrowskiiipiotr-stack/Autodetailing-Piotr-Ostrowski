@@ -207,9 +207,9 @@
 <div id="box-recent"><h2>Ostatnie ważenia</h2><ul id="box-list" class="plain"></ul></div>
 <p class="hint">Zważ każdą używaną butelkę raz, po skończonej pracy. Zanim dolejesz, zapisz zużycie, a po dolaniu zważ ją jeszcze raz.</p></div>
 <div class="panel"><h2>Waga na półce</h2>
-<p id="box-text"></p><p id="box-last" class="meta" role="status"></p><p id="box-program" class="meta" role="status"></p>
+<p id="box-text"></p><p id="box-last" class="meta" role="status"></p><p id="box-program" class="meta" role="status"></p><p id="box-accuracy" class="meta" role="status"></p>
 <div id="box-secret-row" hidden><p>Kod do wpisania w wadze. Zobaczysz go tylko teraz:</p><p id="box-secret" class="lead"></p></div>
-<div class="actions top-actions"><button id="box-update" type="button" class="primary" hidden>Zaktualizuj wagę</button><button id="box-assign" type="button" class="primary" hidden>Przypisz znacznik do butelki</button><button id="box-code" type="button" class="secondary">Połącz wagę</button><button id="box-off" type="button" class="quiet" hidden>Odłącz wagę</button></div></div>
+<div class="actions top-actions"><button id="box-update" type="button" class="primary" hidden>Zaktualizuj wagę</button><button id="box-assign" type="button" class="primary" hidden>Przypisz znacznik do butelki</button><button id="box-check" type="button" class="secondary" hidden>To ciężar kontrolny</button><button id="box-code" type="button" class="secondary">Połącz wagę</button><button id="box-off" type="button" class="quiet" hidden>Odłącz wagę</button></div></div>
 </section>
 <section id="stock" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Magazyn</h1><button id="stock-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj</button></header>
@@ -225,7 +225,7 @@
 <p class="hint">„Zamów mailem” otwiera gotową wiadomość do Detailing House. Przeczytaj ją, popraw i wyślij. Możesz też kupić sam w sklepie. <span id="order-how"></span> Po dostawie zaznacz w zamówieniu „Dostarczone”, wtedy produkty dodadzą się do magazynu.</p></div>
 </div>
 <div id="stock-use" hidden>
-<p>Tyle zużywasz na jedno średnie auto. Gdy klikniesz w zleceniu „Zrobione”, aplikacja odejmie te ilości z magazynu.</p>
+<p>Tyle zużywasz na jedno średnie auto. Po trzech zważonych zleceniach liczy się to, co pokazała waga. Gdy klikniesz w zleceniu „Zrobione”, aplikacja odejmie te ilości z magazynu.</p>
 <div id="recipe-list" class="panel rows"></div>
 <p class="hint">Małe auto liczy się jako 85%, SUV i van jako 125%, a bus jako 160% tych ilości. Wielkość auta wybierasz w zleceniu.</p>
 </div>
@@ -367,12 +367,20 @@
 <p id="mix-hint" class="hint"></p>
 <div class="actions"><button type="submit" id="mix-send" class="primary">Wyślij do wagi</button><button type="button" class="secondary" data-close>Zamknij</button></div>
 </form></dialog>
+<dialog id="check-dialog" aria-labelledby="check-title"><form class="fields" method="dialog">
+<h2 id="check-title">Ciężar kontrolny</h2>
+<p id="check-msg" class="msg" role="alert"></p>
+<p class="hint">Rzecz, która nie zmienia wagi, na przykład odważnik albo kawałek stali z naklejką. Zważ ją raz na dobrej wadze. Najlepiej 200 do 900 g, wtedy sprawdzisz oba blaty.</p>
+<label>Ile naprawdę waży, razem z naklejką (g)<input id="check-grams" inputmode="decimal" autocomplete="off" required></label>
+<div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button></div>
+</form></dialog>
 <dialog id="container-dialog" aria-labelledby="container-title"><form class="fields" method="dialog">
 <h2 id="container-title"></h2>
 <p id="container-msg" class="msg" role="alert"></p>
 <label>Produkt<select id="container-stock" required></select></label>
 <label>Co to jest<select id="container-kind"><option value="bottle">Butelka, z której pracuję</option><option value="canister">Kanister, tylko do kontroli stanu</option></select></label>
 <label>Opis<input id="container-label" maxlength="60" placeholder="np. butelka 0,5 l z atomizerem"></label>
+<label id="container-volume-row">Pojemność butelki (ml)<input id="container-volume" inputmode="decimal" placeholder="np. 500"></label>
 <label id="container-water-row">Ile części wody na 1 część koncentratu<input id="container-water" inputmode="decimal" required></label>
 <p id="container-water-hint" class="hint">Dla 1:10 wpisz 10. Dla nierozcieńczonego wpisz 0.</p>
 <label>Ile waży pusta, z zakrętką i znacznikiem (g)<input id="container-tare" inputmode="decimal"></label>
@@ -399,6 +407,10 @@
 <p class="hint">Z tej ceny liczy się koszt chemii w zleceniu. Zakup zmienia ją sam.</p>
 <label>Numer produktu w sklepie<input id="stock-code" maxlength="40" autocomplete="off"></label>
 <label>Link do sklepu<input id="stock-link" type="url" maxlength="300" placeholder="Bez linku aplikacja wyszuka po nazwie"></label>
+<label>Gdzie stoi<input id="stock-place" maxlength="40" placeholder="np. Regał 1, półka 2"></label>
+<div class="trio"><label>Otwarte dnia<input id="stock-opened" type="date"></label>
+<label>Zużyć w ciągu (miesięcy)<input id="stock-keep" type="number" min="0" max="120" inputmode="numeric" placeholder="bez limitu"></label></div>
+<p class="hint">Okres znajdziesz na etykiecie albo w karcie produktu. Przypomnę Ci na dwa tygodnie przed końcem.</p>
 <label>Notatka<input id="stock-note" maxlength="300"></label>
 <div id="stock-files" class="files"></div>
 <div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="stock-delete" class="danger">Usuń</button></div>

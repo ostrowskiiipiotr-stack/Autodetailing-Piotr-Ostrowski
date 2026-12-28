@@ -1,6 +1,7 @@
 // Everything that belongs to one job: material used, costs, handover protocol, photos and warranty card.
 import { HttpError, json, addDays, berlinDate, isDate, unb64url } from './util.js';
 import { addStock, taxPercent } from './finance.js';
+import { checkDue } from './scales.js';
 import { readStock, runsOut, usualForJob } from './supplies.js';
 
 const PHOTOS_PER_JOB = 16;
@@ -126,8 +127,9 @@ export async function eveningNotice(env, googleBroken) {
 // Monday morning: the jobs of this week and what to buy. Always sent, so silence means that something is broken.
 export async function weekNotice(env) {
   const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'planned' AND date BETWEEN ? AND ?").bind(berlinDate(), berlinDate(6)).first();
-  const names = (await readStock(env)).filter(runsOut).map(s => s.name), more = names.length - 6;
-  return { title: 'Przegląd tygodnia', url: '/panel/#stock', body: `Zlecenia w tym tygodniu: ${n}.\n${names.length ? `Do kupienia (${names.length}): ${names.slice(0, 6).join(', ')}${more > 0 ? ` i jeszcze ${more}` : ''}` : 'Nic nie trzeba dokupić.'}` };
+  const stock = await readStock(env), names = stock.filter(runsOut).map(s => s.name), more = names.length - 6;
+  const old = stock.filter(s => s.qty > 0 && s.use_by && s.use_by <= berlinDate(14)).map(s => s.name), check = await checkDue(env);
+  return { title: 'Przegląd tygodnia', url: '/panel/#stock', body: `Zlecenia w tym tygodniu: ${n}.\n${names.length ? `Do kupienia (${names.length}): ${names.slice(0, 6).join(', ')}${more > 0 ? ` i jeszcze ${more}` : ''}` : 'Nic nie trzeba dokupić.'}${old.length ? `\nZużyj wkrótce: ${old.slice(0, 4).join(', ')}${old.length > 4 ? ` i jeszcze ${old.length - 4}` : ''}.` : ''}${check ? '\nPostaw na wadze ciężar kontrolny.' : ''}` };
 }
 // Photos show the car and its number plate, so they are not kept longer than two years
 export const deleteOldPhotos = env => env.DB.batch(['DELETE FROM photos WHERE job_id IN', "DELETE FROM files WHERE owner = 'jobs' AND owner_id IN"].map(sql => env.DB.prepare(sql + ' (SELECT id FROM jobs WHERE date < ?)').bind(berlinDate(-730))));

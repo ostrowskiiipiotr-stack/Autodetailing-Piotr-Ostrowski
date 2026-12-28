@@ -21,7 +21,7 @@ function demoData() {
   const picture = name => '../../../' + name; // Leads from the address of a stored photo to a picture of the website
   const booking = (id, status, date, service, days, car, name, more) => ({ id, status, date, days, share: 1, daytime: '', lang: 'de', service, size: 1, cond: 1, price_low: 299, price_high: 299, car, note: '', name, phone: '0176 04069004', email: 'kunde@example.com', job_id: null, ...more });
   const invoice = (id, n, kind, job_id, date, clientId, car, items, more) => ({ id, number: today.slice(0, 4) + '-00' + n, kind, job_id, date, clientId, car, items, cancelled_by: null, paid_at: null, paid_how: null, ...more });
-  const product = (id, name, unit, pack, qty, min_qty, price, note = '') => ({ id, name, unit, pack, qty, min_qty, price: price / pack, note, link: '', code: '', buy: null, remind: 1 });
+  const product = (id, name, unit, pack, qty, min_qty, price, note = '') => ({ id, name, unit, pack, qty, min_qty, price: price / pack, per_car: 0, use_by: null, note, link: '', code: '', buy: null, remind: 1, place: '', opened: null, keep_months: 0 });
   return {
     today, tax: 30,
     clients: [client('c1', 'Max Mustermann', '', 'Musterweg 1', '20095 Hamburg', '0176 04069001', 'max@example.com', 'Woli kontakt po 17:00', 5), client('c2', 'Anna Beispiel', 'Beispiel GmbH', 'Probeallee 12', '22885 Barsbüttel', '0176 04069002', 'anna@example.com', '', 1), client('c3', 'Jan Przykładowy', '', '', '', '0176 04069003', '', '', 0)],
@@ -43,11 +43,11 @@ function demoData() {
       invoice('i2', 2, 'invoice', 'j3', d(-5), 'c2', 'Mercedes Vito', [item('Außenpflege', 169)], { cancelled_by: 'i3' }),
       invoice('i1', 1, 'invoice', 'j4', d(-8), 'c1', golf.car, golf.items, { paid_at: today, paid_how: 'cash' })],
     settings: { taxNumber: '00/000/00000', iban: 'DE00 0000 0000 0000 0000 00', bankName: 'Musterbank', payDays: 14, firstNumber: 1 },
-    stock: [{ ...product('s1', 'Shampoo Neutral', 'ml', 1000, 90, 100, 900, 'Sklep internetowy'), code: 'MS-1001' }, product('s2', 'Interior Cleaner', 'ml', 5000, 3700, 500, 3500), product('s3', 'Mikrofibry', 'Stk', 10, 24, 10, 1500), product('s4', 'Piana aktywna', 'ml', 5000, 1250, 500, 2450), product('s5', 'Płyn do szyb', 'ml', 1000, 40, 0, 600)],
+    stock: [{ ...product('s1', 'Shampoo Neutral', 'ml', 1000, 90, 100, 900, 'Sklep internetowy'), code: 'MS-1001', place: 'Regał 1, półka 2', per_car: 20 }, product('s2', 'Interior Cleaner', 'ml', 5000, 3700, 500, 3500), product('s3', 'Mikrofibry', 'Stk', 10, 24, 10, 1500), { ...product('s4', 'Piana aktywna', 'ml', 5000, 1250, 500, 2450), per_car: 50, place: 'Regał 1, półka 1', opened: d(-355), keep_months: 12, use_by: d(10) }, product('s5', 'Płyn do szyb', 'ml', 1000, 40, 0, 600)],
     containers: [['w1', 's2', 'bottle', 'butelka 0,5 l z atomizerem', '04:a1:b2:01', 62, 10, 471], ['w2', 's1', 'bottle', 'butelka 1 l', '04:a1:b2:02', 85, 0, 175], ['w3', 's2', 'canister', '5 l', null, 210, 0, 3870]]
-      .map(([id, stock_id, kind, label, tag, tare, water, weight]) => ({ id, stock_id, kind, label, tag, tare, water, weight, density: 1, fine: 0, history: [] })),
+      .map(([id, stock_id, kind, label, tag, tare, water, weight]) => ({ id, stock_id, kind, label, tag, tare, water, weight, volume: kind === 'bottle' ? (id === 'w1' ? 500 : 1000) : 0, density: 1, fine: 0, history: [] })),
     box: { version: 1, latest: 2, update: false, seen: new Date().toISOString(), last: { tag: '04:a1:b2:09', grams: 34.6, scale: 'small', status: 'unknown', at: new Date().toISOString() } }, chosen: null,
-    recipes: [['wash', 's1', 20], ['wash', 's4', 50], ['interior', 's2', 80], ['interior', 's5', 30]].map(([stage, stock_id, qty]) => ({ stage, stock_id, qty })),
+    recipes: [['wash', 's1', 20], ['wash', 's4', 50], ['interior', 's2', 80], ['interior', 's5', 30]].map(([stage, stock_id, qty]) => ({ stage, stock_id, qty, typed: qty, weighed: stock_id === 's2' ? 2 : 0, learned: false })),
     stages: [['wash', 'Außenpflege', 'Komplettaufbereitung', 'One-Step-Politur'], ['interior', 'Innenreinigung', 'Komplettaufbereitung'], ['polish', 'One-Step-Politur']].map(([key, ...services]) => ({ key, services })),
     costs: [{ id: 'k1', date: today, category: 'tools', text: 'Mustershop: Poliermaschine', amount: 19480, stock_id: null, stock_qty: null }, { id: 'k2', date: d(-1), category: 'car', text: 'Paliwo', amount: 6000, stock_id: null, stock_qty: null }],
     purchases: [
@@ -159,18 +159,20 @@ function demoAnswer(s, path, method, body) {
     if (get) return { stock: s.stock.map(p => ({ ...p, planned: s.jobs.filter(j => j.status === 'planned').flatMap(usual).filter(n => n.stock_id === p.id).reduce((n, x) => n + x.qty, 0),
       coming: s.purchases.filter(o => !o.delivered).flatMap(o => o.items || []).filter(i => i.stock_id === p.id).reduce((n, i) => n + i.qty, 0) })) };
     if (action === 'buy') { find(s.stock, id).buy = body.packs; return {}; }
+    if (action === 'open') { Object.assign(find(s.stock, id), { opened: s.today, use_by: s.today.replace(/^\d+/, y => Number(y) + 1) }); return {}; }
     if (action === 'use') { const p = find(s.stock, id); p.qty = Math.max(0, p.qty + body.change); return {}; }
     return save(s.stock, id ? {} : { buy: null });
   }
   if (area === 'scale') {
     if (id === 'job') s.chosen = body.job_id;
     else if (id === 'update') s.box.update = true;
+    else if (id === 'check') s.check = { grams: body.grams, results: {}, due: false };
     else if (id !== 'mix') s.box = method === 'DELETE' ? null : { seen: null, last: null };
     return { code: 'BEISPIELABCD2345' };
   }
   if (area === 'containers') {
     const inside = (c, g) => Math.round(g / (c.density + c.water) * 100) / 100;
-    if (get) return { containers: s.containers.map(({ history, ...c }) => { const p = find(s.stock, c.stock_id), w = history.at(-1); return { ...c, name: p.name, unit: p.unit, price: p.price, pack: p.pack, stock_qty: p.qty, last: w ? { kind: w.kind, at: w.at, qty: w.qty, undo: w.after === c.weight } : null }; }), box: s.box, chosen: s.chosen,
+    if (get) return { containers: s.containers.map(({ history, ...c }) => { const p = find(s.stock, c.stock_id), w = history.at(-1); return { ...c, name: p.name, unit: p.unit, price: p.price, pack: p.pack, stock_qty: p.qty, last: w ? { kind: w.kind, at: w.at, qty: w.qty, undo: w.after === c.weight } : null }; }), box: s.box, check: s.check || null, chosen: s.chosen,
       recent: s.containers.flatMap(c => c.history.map(w => ({ ...w, name: find(s.stock, c.stock_id).name, unit: find(s.stock, c.stock_id).unit, label: c.label, car: w.job_id && find(s.jobs, w.job_id)?.car }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8) };
     if (!action) return save(s.containers, id ? {} : { history: [] });
     const c = find(s.containers, id), p = find(s.stock, c.stock_id);

@@ -96,23 +96,27 @@ $('cost-delete').onclick = e => run(e.target, async () => {
 $('cost-new').onclick = e => run(e.target, () => openCost());
 
 /* Stock */
+// "Starczy na około 6 aut", without a number that would only pretend to be exact
+const carsLeft = s => { if (!s.per_car || !s.qty) return ''; const n = Math.floor(s.qty / s.per_car); return n < 1 ? 'Nie starczy na jedno auto' : `Starczy na około ${n > 50 ? 'ponad 50' : n} ${n === 1 ? 'auto' : 'aut'}`.replace('około ponad', 'ponad'); };
+const usedUpSoon = s => s.use_by && s.qty && s.use_by <= lastDay(today || new Date().toISOString().slice(0, 10), 15);
 let openStockId = null;
 // A closed row shows what is there. A tap opens the buttons, so a long list stays short.
 function stockCard(s) {
   const step = s.unit === 'Stk' ? 1 : 50;
   const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
   const row = el('details', { className: 'product', open: openStockId === s.id },
-    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null, s.planned ? el('small', { textContent: `Zlecenia wezmą ${amountUnit(s.planned, s.unit)}` }) : null, s.coming ? el('small', { textContent: `W drodze ${amountUnit(s.coming, s.unit)}` }) : null),
-      el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([!s.qty ? 'Brak' : stockLeft(s) < 0 ? 'Nie wystarczy' : 'Kończy się', 'wait']) : null), icon('next')),
+    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null, s.place ? el('small', { textContent: s.place }) : null, carsLeft(s) ? el('small', { textContent: carsLeft(s) }) : null, s.use_by && s.qty ? el('small', { textContent: `${s.use_by < today ? 'Po terminie od' : 'Zużyć do'} ${day(s.use_by)}` }) : null, s.planned ? el('small', { textContent: `Zlecenia wezmą ${amountUnit(s.planned, s.unit)}` }) : null, s.coming ? el('small', { textContent: `W drodze ${amountUnit(s.coming, s.unit)}` }) : null),
+      el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([!s.qty ? 'Brak' : stockLeft(s) < 0 ? 'Nie wystarczy' : 'Kończy się', 'wait']) : usedUpSoon(s) ? badge([s.use_by < today ? 'Po terminie' : 'Zużyj', 'wait']) : null), icon('next')),
     fileRow('stock', s.id),
     el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
       packsToOrder(s) ? null : el('button', { className: 'secondary', textContent: 'Do zamówienia', onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/buy`, 'POST', { packs: 1 }); await loadStock(); say(`${s.name} jest na liście „Do zamówienia”.`); }) }),
+      s.keep_months ? el('button', { className: 'secondary', textContent: 'Otworzyłem nowe', onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/open`, 'POST', {}); await loadStock(); say(`${s.name}: otwarte dzisiaj.`); }) }) : null,
       el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'quiet', textContent: 'Edytuj', onclick: () => openStock(s) })));
   row.ontoggle = () => { if (row.open) openStockId = s.id; else if (openStockId === s.id) openStockId = null; };
   return row;
 }
 function showStock() {
-  const q = $('stock-search').value.trim().toLowerCase(), list = stock.filter(s => s.name.toLowerCase().includes(q));
+  const q = $('stock-search').value.trim().toLowerCase(), list = stock.filter(s => `${s.name} ${s.place || ''}`.toLowerCase().includes(q));
   const group = (title, items) => (items.length ? [el('h2', { textContent: `${title} (${items.length})` }), el('div', { className: 'panel rows' }, ...items.map(stockCard))] : []);
   $('stock-search').hidden = stock.length < 8;
   $('stock-list').replaceChildren(...(list.length ? [...group('Do kupienia', list.filter(toBuy)), ...group('W magazynie', list.filter(s => !toBuy(s) && s.qty)), ...group('Brak, bez przypominania', list.filter(s => !toBuy(s) && !s.qty))] :
@@ -147,6 +151,9 @@ function openStock(s) {
   $('stock-price').value = s?.price ? (s.price * s.pack / 100).toFixed(2).replace('.', ',') : '';
   $('stock-remind').checked = !s || !!s.remind;
   $('stock-note').value = s ? s.note : '';
+  $('stock-place').value = s?.place || '';
+  $('stock-opened').value = s?.opened || '';
+  $('stock-keep').value = s?.keep_months || '';
   $('stock-delete').hidden = !s;
   showFiles($('stock-files'), 'stock', s?.id);
   $('stock-dialog').showModal();
@@ -156,7 +163,7 @@ $('stock-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
     if (!amountOf($('stock-pack').value)) throw new ApiError('Wpisz, ile mieści jedno opakowanie.');
-    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), pack: amountOf($('stock-pack').value), link: $('stock-link').value.trim(), code: $('stock-code').value, note: $('stock-note').value });
+    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), pack: amountOf($('stock-pack').value), link: $('stock-link').value.trim(), code: $('stock-code').value, note: $('stock-note').value, place: $('stock-place').value, opened: $('stock-opened').value || null, keep_months: Number($('stock-keep').value) || 0 });
     editedStock = { ...editedStock, id };
     await saveFiles($('stock-files'), 'stock', id);
     $('stock-dialog').close();
