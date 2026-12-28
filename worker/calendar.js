@@ -8,7 +8,7 @@ const DAYS_AHEAD = 180, FRIDAY = 5;
 // notice: days in advance; leave: the owner takes time off for it, so every weekday is possible
 const usual = { days: 1, friday: false, perDay: 1, notice: 0, leave: false };
 const PACKAGES = {
-  interior: usual, exterior: { ...usual, friday: true, perDay: 2 }, full: { ...usual, days: 2 }, ceramic: { ...usual, days: 2 },
+  interior: usual, exterior: { ...usual, friday: true, perDay: 2 }, full: { ...usual, days: 2 }, ceramic: { ...usual, days: 2 }, ceramicplus: { ...usual, days: 3, friday: true },
   onestep: { ...usual, days: 2 }, twostage: { ...usual, days: 3, friday: true }, multistage: { ...usual, days: 4, notice: 14, leave: true },
   // Polishing, coating and interior together. Not offered on the website yet.
   complete: { ...usual, days: 4, notice: 14, leave: true }

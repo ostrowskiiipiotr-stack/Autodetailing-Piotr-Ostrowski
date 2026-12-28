@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const SERVICES = {
-  interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna',
+  interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna', ceramicplus: 'Ceramika + One Step',
   onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe', complete: 'Komplet: polerowanie, ceramika, wnętrze'
 };
 const SIZES = ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'];
@@ -119,7 +119,7 @@ function card(b) {
   if (b.status === 'cancelled') actions.push(change('Przywróć', 'secondary', 'new'));
   return el('article', {},
     el('header', {}, el('h3', { textContent: daySpan(b.date, b.days) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
-      el('span', { className: 'price', textContent: b.price_low ? `${b.price_low}–${b.price_high} €` : 'do wyceny' })),
+      el('span', { className: 'price', textContent: b.price_low ? (b.price_low === b.price_high ? `${b.price_low} €` : `${b.price_low}–${b.price_high} €`) : 'do wyceny' })),
     el('p', {}, el('strong', { textContent: b.car }), `, ${SIZES[b.size]}, ${CONDS[b.cond]}`),
     el('p', { textContent: SERVICES[b.service] || b.service }),
     el('p', { className: 'meta', textContent: [b.name, b.phone, b.email, 'język: ' + (LANGS[b.lang] || b.lang)].filter(Boolean).join(' · ') }),

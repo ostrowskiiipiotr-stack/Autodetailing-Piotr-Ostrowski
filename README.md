@@ -2,7 +2,8 @@
 
 Website, booking API and owner's panel for piotr-ostrowski-autodetailing.de.
 
-- `index.html`, `impressum.html`, `datenschutz.html`: public site. The booking form appears only where `/api/availability` answers.
+- `site/`: source of the public pages. Packages and prices are in `site/packages.mjs`, texts in `site/texts.mjs`. `npm run build` writes `index.html`, `pl/index.html`, `en/index.html` and `sitemap.xml`; commit them, because the hosting does not run the build.
+- `site.css`, `site.js`, `impressum.html`, `datenschutz.html`: the other files of the public site. The booking form appears only where `/api/availability` answers.
 - `panel/`: owner's panel (Polish) with bookings, jobs, clients, stock, costs, profit, visitor statistics, printable German invoices (`rechnung.html`), signed handover protocols and warranty cards (`dokument.html`), sign-in with a passkey.
 - `worker/`: Cloudflare Worker with the API, web push and the daily reminder.
 - `android/`: Android app (Trusted Web Activity) for the panel. The workflow builds an unsigned APK; it is signed outside this public repository. The key must match `.well-known/assetlinks.json`.

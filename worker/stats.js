@@ -5,7 +5,7 @@ import { HttpError, json, addDays, berlinDate, getSetting, putSetting, randomTok
 import { session } from './auth.js';
 
 const EVENTS = ['whatsapp', 'call', 'mail', 'instagram', 'calc', 'service'];
-const SERVICES = ['interior', 'exterior', 'full', 'ceramic', 'onestep', 'twostage', 'multistage'];
+const SERVICES = ['interior', 'exterior', 'full', 'ceramic', 'ceramicplus', 'onestep', 'twostage', 'multistage'];
 const SOURCES = [[/(^|\.)google\./, 'Google'], [/(^|\.)bing\.com$/, 'Bing'], [/(^|\.)instagram\.com$/, 'Instagram'], [/(^|\.)(facebook\.com|fb\.com)$/, 'Facebook'], [/(^|\.)tiktok\.com$/, 'TikTok'],
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'WhatsApp'], [/(^|\.)duckduckgo\.com$/, 'DuckDuckGo'], [/(^|\.)ecosia\.org$/, 'Ecosia']];
 const BOTS = /bot|crawl|spider|slurp|headless|lighthouse|preview|monitor|curl|wget|python|axios/i;

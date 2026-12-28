@@ -8,9 +8,10 @@ import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
 
 const SERVICES = {
-  interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna',
+  interior: 'Czyszczenie wnętrza', exterior: 'Pielęgnacja zewnętrzna', full: 'Pełny detailing', ceramic: 'Powłoka ceramiczna', ceramicplus: 'Ceramika + One Step',
   onestep: 'Polerowanie One Step', twostage: 'Polerowanie 2 etapy', multistage: 'Polerowanie wieloetapowe', complete: 'Komplet: polerowanie, ceramika, wnętrze'
 };
+const EXTRAS = { engine: 'komora silnika', hair: 'sierść zwierząt', dirt: 'mocno zabrudzone wnętrze' };
 const DAYTIMES = ['', 'morning', 'afternoon'];
 const showDate = d => d.split('-').reverse().join('.');
 
@@ -28,6 +29,9 @@ async function createBooking(request, env, ctx, body) {
     service: body.service, size: int(body.size, 3), cond: int(body.cond, 2), low: int(body.low, 9999), high: int(body.high, 9999),
     car: text(body.car, 80), note: text(body.note, 500), name: text(body.name, 80), phone: text(body.phone, 30), email: text(body.email, 120)
   };
+  // The owner reads the chosen extras as the first line of the note
+  const extras = Object.keys(EXTRAS).filter(e => Array.isArray(body.extras) && body.extras.includes(e)).map(e => EXTRAS[e]);
+  if (extras.length) b.note = `Dodatki: ${extras.join(', ')}\n${b.note}`.trim();
   if (!Object.hasOwn(SERVICES, b.service) || b.size === null || b.cond === null || !isDate(b.date)) throw new HttpError(400, 'invalid');
   if (!b.name || !b.car || b.phone.replace(/\D/g, '').length < 6 || (b.email && !/^\S+@\S+\.\S+$/.test(b.email))) throw new HttpError(400, 'invalid');
   const free = await availability(env, true), { days, dates } = free.services[b.service];
@@ -132,6 +136,8 @@ export default {
       }
     }
     if (pathname === '/') return page(request, env, '/index.html');
+    if (pathname === '/pl' || pathname === '/en') return Response.redirect(new URL(pathname + '/', request.url), 301);
+    if (pathname === '/pl/' || pathname === '/en/') return page(request, env, pathname + 'index.html');
     if (pathname === '/panel') return Response.redirect(new URL('/panel/', request.url), 301);
     if (pathname === '/panel/') return page(request, env, '/panel/index.html');
     return env.ASSETS.fetch(request);

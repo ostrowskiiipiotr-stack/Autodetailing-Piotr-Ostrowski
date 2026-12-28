@@ -72,7 +72,7 @@ function showTotal() {
   } catch { $('job-total').textContent = '?'; }
 }
 // A price for the usual services, taken from Piotr's price list. It can be changed for every job.
-const PRICES = { Innenreinigung: 249, 'Außenpflege': 174, Komplettaufbereitung: 349, Keramikversiegelung: 1099, 'One-Step-Politur': 349, 'Zweistufige Politur': 524, 'Mehrstufige Politur': 899 };
+const PRICES = { Innenreinigung: 239, 'Außenpflege': 169, Komplettaufbereitung: 359, Keramikversiegelung: 699, 'Keramikversiegelung mit One-Step-Politur': 849, 'One-Step-Politur': 349, 'Zweistufige Politur': 529, 'Mehrstufige Politur': 799, 'Politur, Keramikversiegelung und Innenreinigung': 1199, Motorraumreinigung: 49, Tierhaarentfernung: 49 };
 // Every fifth paid job earns 20 % off. The text is also how the server counts used discounts.
 const REWARD = 'Stammkundenrabatt 20 %', STAMPS = 5;
 const rewardsLeft = c => Math.floor(c.paid / STAMPS) - c.rewards;

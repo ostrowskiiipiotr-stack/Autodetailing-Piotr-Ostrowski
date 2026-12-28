@@ -4,7 +4,7 @@ import { HttpError, json, berlinDate, getSetting, isDate, putSetting } from './u
 
 // Item texts end up on the German invoice
 const SERVICES = {
-  interior: 'Innenreinigung', exterior: 'Außenpflege', full: 'Komplettaufbereitung', ceramic: 'Keramikversiegelung',
+  interior: 'Innenreinigung', exterior: 'Außenpflege', full: 'Komplettaufbereitung', ceramic: 'Keramikversiegelung', ceramicplus: 'Keramikversiegelung mit One-Step-Politur',
   onestep: 'One-Step-Politur', twostage: 'Zweistufige Politur', multistage: 'Mehrstufige Politur', complete: 'Politur, Keramikversiegelung und Innenreinigung'
 };
 const SELLER = { name: 'Piotr Rafał Ostrowski', company: 'Piotr Ostrowski Auto Detailing', street: 'Am Hühnerbruch 33', city: '21354 Bleckede', phone: '+49 176 4152 8287', email: 'ostrowski.autodetailing@gmail.com' };

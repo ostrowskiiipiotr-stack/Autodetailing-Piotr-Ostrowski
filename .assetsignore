@@ -4,6 +4,7 @@ node_modules
 .gitignore
 .assetsignore
 worker
+site
 migrations
 package.json
 package-lock.json

@@ -8,7 +8,7 @@
     "binding": "ASSETS",
     // Keep the .html addresses that are already public
     "html_handling": "none",
-    "run_worker_first": ["/", "/api/*", "/panel", "/panel/"]
+    "run_worker_first": ["/", "/pl", "/pl/", "/en", "/en/", "/api/*", "/panel", "/panel/"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "autodetailing", "database_id": "05abe103-e8f0-4067-8658-af2d09160872" }
