@@ -87,7 +87,7 @@ void report(const String &answer) {
   const auto is = [&](const char *s) { return answer.indexOf(String("\"") + s + "\"") >= 0; };
   if (is("unknown")) soundUnknown();
   else if (is("small")) { soundSmall(); weigher.again(millis()); }
-  else if (is("canister") || is("light")) soundError();
+  else if (is("light")) soundError();
   else soundSaved();
 }
 // Sends the oldest weight. "fresh": somebody stands there and waits for the sound.

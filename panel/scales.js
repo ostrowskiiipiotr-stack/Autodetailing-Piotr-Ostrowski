@@ -102,7 +102,7 @@ $('weigh-search').oninput = showContainers;
 
 /* The scale on the shelf, which reads the tag and sends the weight by itself */
 const BOX_STATUS = {
-  unknown: 'Tego znacznika nie ma na żadnej butelce.', small: 'Ta butelka należy na mały blat. Zważ ją tam.', canister: 'To kanister. Jego stan popraw tutaj, z listy poniżej.', light: 'Pokazała mniej, niż waży pusta butelka. Zważ ją jeszcze raz.', same: 'Waga bez zmian, nic nie zapisano.'
+  unknown: 'Tego znacznika nie ma na żadnej butelce.', small: 'Ta butelka należy na mały blat. Zważ ją tam.', control: 'Kanister zważony, stan w magazynie poprawiony.', light: 'Pokazała mniej, niż waży pusta butelka. Zważ ją jeszcze raz.', same: 'Waga bez zmian, nic nie zapisano.'
 };
 const moment = at => new Date(at).toLocaleString('pl', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
 function showBox() {

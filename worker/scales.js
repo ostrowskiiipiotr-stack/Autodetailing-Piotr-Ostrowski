@@ -45,7 +45,7 @@ async function saveContainer(env, id, body) {
   return id;
 }
 
-async function weigh(env, id, body, { key = crypto.randomUUID(), at = now(), noise = NOISE } = {}) {
+async function weigh(env, id, body, { key = crypto.randomUUID(), at = now(), noise = NOISE, countClosed = false } = {}) {
   const c = await readContainer(env, id), { kind, weight } = body, jobId = kind === 'use' && body.job_id ? String(body.job_id) : null;
   if (!['use', 'refill', 'control'].includes(kind) || !between(weight, 0.1, 20000)) throw invalid();
   if (c.tare && weight < c.tare - TOLERANCE) throw new HttpError(409, 'too_light');
@@ -68,9 +68,12 @@ async function weigh(env, id, body, { key = crypto.randomUUID(), at = now(), noi
     if (weight < c.weight - TOLERANCE) throw new HttpError(409, 'lighter');
   } else {
     // What is in this canister, in the bottles and in closed packages is all there is
-    if (c.kind !== 'canister' || !Number.isInteger(body.closed) || !between(body.closed, 0, 99)) throw invalid();
+    if (c.kind !== 'canister' || (!countClosed && (!Number.isInteger(body.closed) || !between(body.closed, 0, 99)))) throw invalid();
     const { results } = await env.DB.prepare("SELECT * FROM containers WHERE stock_id = ? AND kind = 'bottle' AND tare > 0").bind(c.stock_id).all();
-    const total = [...results.map(b => concentrate(Math.max(0, b.weight - b.tare), { ...b, unit: c.unit })), concentrate(Math.max(0, weight - c.tare), c), body.closed * c.pack].reduce((a, b) => a + b, 0);
+    const open = [...results.map(b => concentrate(Math.max(0, b.weight - b.tare), { ...b, unit: c.unit })), concentrate(Math.max(0, weight - c.tare), c)].reduce((a, b) => a + b, 0);
+    // The scale box can't ask for the closed packages, so it takes the number that comes closest to the stock
+    const closed = !countClosed ? body.closed : c.pack > 0 ? Math.max(0, Math.round((c.stock_qty - open) / c.pack)) : 0;
+    const total = open + closed * c.pack;
     qty = Math.round((total - c.stock_qty) * 1000) / 1000;
     steps.push(addStock(env, c.stock_id, qty));
   }
@@ -117,11 +120,14 @@ async function measure(env, body) {
   const finish = status => ({ status, last: { tag, grams, scale, status, at: at.toISOString() } });
   if (!c) return finish('unknown');
   if (c.fine && scale === 'big') return finish('small');
-  if (c.kind === 'canister') return finish('canister');
   if (c.tare && grams < c.tare - TOLERANCE) return finish('light');
   const change = grams - c.weight;
   // Small differences are left to add up, so that no consumption gets lost between two weighings
   if (change >= -plate.noise && change <= plate.refill) return finish('same');
+  if (c.kind === 'canister') {
+    await weigh(env, c.id, { kind: 'control', weight: grams }, { key: id, at: at.toISOString(), countClosed: true });
+    return finish('control');
+  }
   const kind = change > 0 ? 'refill' : 'use', date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(at);
   await weigh(env, c.id, { kind, weight: grams, job_id: kind === 'use' ? await jobOf(env, date) : null }, { key: id, at: at.toISOString(), noise: plate.noise });
   return finish(kind);

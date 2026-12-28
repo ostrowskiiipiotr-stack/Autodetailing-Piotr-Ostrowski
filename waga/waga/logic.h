@@ -10,7 +10,7 @@ struct PlateRules {
   float zeroZone; // g: slow drift of an empty plate within this is corrected
   float limit;    // g: more than this overloads the cell
 };
-const PlateRules BIG = { 3.0f, 12.0f, 4.0f, 3000.0f }; // The cell takes 10 kg, but its printed frame is made for 2 kg
+const PlateRules BIG = { 3.0f, 12.0f, 4.0f, 7000.0f }; // The cell takes 10 kg with the metal carrier and the plate. A full 5 l canister weighs about 5.5 kg
 const PlateRules SMALL = { 0.2f, 3.0f, 0.5f, 1000.0f };
 
 class Plate {
