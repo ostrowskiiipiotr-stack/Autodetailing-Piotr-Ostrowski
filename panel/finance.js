@@ -102,7 +102,7 @@ function stockCard(s) {
   const step = s.unit === 'Stk' ? 1 : 50;
   const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
   const row = el('details', { className: 'product', open: openStockId === s.id },
-    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null, s.planned ? el('small', { textContent: `Zaplanowane zlecenia wezmą ${amountUnit(s.planned, s.unit)}` }) : null, s.coming ? el('small', { textContent: `W drodze ${amountUnit(s.coming, s.unit)}` }) : null),
+    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null, s.planned ? el('small', { textContent: `Zlecenia wezmą ${amountUnit(s.planned, s.unit)}` }) : null, s.coming ? el('small', { textContent: `W drodze ${amountUnit(s.coming, s.unit)}` }) : null),
       el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([!s.qty ? 'Brak' : stockLeft(s) < 0 ? 'Nie wystarczy' : 'Kończy się', 'wait']) : null), icon('next')),
     fileRow('stock', s.id),
     el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
