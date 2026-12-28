@@ -1,17 +1,20 @@
 // Scale for detailing bottles: reads the NFC tag under the bottle, weighs it and sends the weight to the panel.
-// ESP32 (38-pin NodeMCU), two HX711 with load cells of 10 kg and 1 kg, PN532 over serial. Wiring and calibration: ../instrukcja.html
+// ESP32 (38-pin NodeMCU), two HX711 with load cells of 10 kg and 1 kg, PN532 over serial, OLED over I2C. Wiring and calibration: ../instrukcja.html
 #include <DNSServer.h>
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <Wire.h>
+#include <U8g2lib.h>
 #include "logic.h"
 #include "pn532.h"
+#include "screen.h"
 
 const char SERVER[] = "https://piotr-ostrowski-autodetailing.de/api/scale";
 const char SETUP_NAME[] = "Waga", SETUP_PASSWORD[] = "wagawaga"; // Only reachable while somebody holds the button for 5 seconds
-const int BIG_DT = 32, BIG_SCK = 33, SMALL_DT = 25, SMALL_SCK = 26, NFC_FROM = 16, NFC_TO = 17, BUZZER = 27, BUTTON = 13;
+const int BIG_DT = 32, BIG_SCK = 33, SMALL_DT = 25, SMALL_SCK = 26, NFC_FROM = 16, NFC_TO = 17, BUZZER = 27, BUTTON = 13, SDA_PIN = 21, SCL_PIN = 22;
 
 extern const uint8_t certsStart[] asm("_binary_x509_crt_bundle_start");
 extern const uint8_t certsEnd[] asm("_binary_x509_crt_bundle_end");
@@ -31,6 +34,64 @@ void soundStored() { note(2000, 700); }                                  // No i
 void soundUnknown() { for (int i = 0; i < 3; i++) note(2700, 90); }      // Tag without a bottle: assign it in the panel
 void soundSmall() { note(2700, 120); note(2000, 120); note(2700, 120); note(2000, 120); } // Put it on the small plate
 void soundError() { note(500, 600); }
+
+/* Display. Everything works without it, too. */
+U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
+Drawing drawing(oled.getU8g2());
+bool hasScreen = false, screenOn = false;
+bool finished = false; // What stands on the scale is done and only has to be taken away
+uint32_t messageUntil = 0, lastUse = 0;
+String shown; // What the display shows now. Sending the same picture again would only cost time
+void startScreen() {
+  Wire.begin(SDA_PIN, SCL_PIN);
+  Wire.beginTransmission(0x3C);
+  hasScreen = !Wire.endTransmission();
+  if (!hasScreen) return;
+  oled.setBusClock(400000);
+  oled.begin();
+  screenOn = true;
+}
+void sendPicture(const String &what) {
+  shown = what;
+  oled.sendBuffer();
+  if (!screenOn) { oled.setPowerSave(0); screenOn = true; }
+}
+void say(uint32_t ms, const char *title, const char *a = "", const char *b = "") {
+  messageUntil = lastUse = millis();
+  messageUntil += ms;
+  if (!hasScreen) return;
+  drawing.lines(title, a, b);
+  sendPicture("");
+}
+void showNow() {
+  static uint32_t next = 0;
+  static bool wasLoaded[2] = {};
+  const uint32_t now = millis();
+  if (!hasScreen || (int32_t)(now - next) < 0) return;
+  next = now + 250;
+  const bool loaded[2] = { big.loaded(), small.loaded() };
+  // A new bottle is more important than the last message
+  for (int i = 0; i < 2; i++) { if (loaded[i] && !wasLoaded[i]) { messageUntil = now; finished = false; } wasLoaded[i] = loaded[i]; }
+  if ((int32_t)(messageUntil - now) > 0) return;
+  if (loaded[0] || loaded[1]) {
+    const bool fine = loaded[1];
+    const float g = (fine ? small : big).grams();
+    const char *text = finished ? "Zdejmij z wagi" : weigher.tag[0] ? "Ważę" : "Szukam naklejki";
+    const String what = String(g, fine ? 1 : 0) + text;
+    lastUse = now;
+    if (what == shown) return;
+    drawing.weight(g, fine, text);
+    return sendPicture(what);
+  }
+  finished = false;
+  // OLEDs wear out where they glow, so an unused one goes dark
+  if (now - lastUse > 60000) { if (screenOn) { oled.setPowerSave(1); screenOn = false; shown = ""; } return; }
+  const bool online = WiFi.status() == WL_CONNECTED;
+  const String what = online ? "ready" : "offline";
+  if (what == shown) return;
+  if (online) drawing.lines("Gotowa", "Postaw butelkę", "w kółku"); else drawing.lines("Gotowa", "Brak internetu,", "wyślę później");
+  sendPicture(what);
+}
 
 /* Load cells */
 bool readCell(int dt, int sck, int32_t &raw) {
@@ -83,32 +144,52 @@ int post(const String &body, String &answer) {
   Serial.printf("Server: %d %s\n", status, answer.c_str());
   return status;
 }
-void report(const String &answer) {
-  const auto is = [&](const char *s) { return answer.indexOf(String("\"") + s + "\"") >= 0; };
-  if (is("unknown")) soundUnknown();
-  else if (is("small")) { soundSmall(); weigher.again(millis()); }
-  else if (is("light")) soundError();
-  else soundSaved();
+// One value of the server's flat answer, such as {"status":"use","name":"Interior Cleaner","change":-35}
+String valueOf(const String &answer, const char *key) {
+  int from = answer.indexOf(String("\"") + key + "\":");
+  if (from < 0) return "";
+  from += strlen(key) + 3;
+  const bool quoted = answer[from] == '"';
+  if (quoted) from++;
+  int to = from;
+  while (to < (int)answer.length() && (quoted ? answer[to] != '"' : answer[to] != ',' && answer[to] != '}')) to++;
+  return answer.substring(from, to);
 }
+void report(const String &answer) {
+  const String status = valueOf(answer, "status"), name = valueOf(answer, "name");
+  if (status == "unknown") { say(8000, "Nowa naklejka", "Przypisz ją", "w aplikacji"); soundUnknown(); }
+  else if (status == "small") { say(30000, "Mały blat", "Postaw butelkę", "na małym blacie"); soundSmall(); weigher.again(millis()); }
+  else if (status == "light") { say(8000, "Za lekka", name.c_str(), "Sprawdź butelkę"); soundError(); }
+  else {
+    const float change = valueOf(answer, "change").toFloat();
+    String text = status == "same" ? "Bez zmian" : status == "use" ? "Zużyto " : status == "refill" ? "Dolano " : "";
+    if (status == "use" || status == "refill") { text += String(fabsf(change), weigher.onSmall ? 1 : 0) + " g"; text.replace(".", ","); }
+    say(8000, "Zapisane", name.c_str(), text.c_str());
+    soundSaved();
+  }
+}
+void sayStored() { say(6000, "Brak internetu", "Zapisane w wadze,", "wyślę później"); soundStored(); }
 // Sends the oldest weight. "fresh": somebody stands there and waits for the sound.
 void sendNext(bool fresh) {
   if (!waitingCount) return;
-  if (WiFi.status() != WL_CONNECTED) { if (fresh) soundStored(); return; }
+  if (WiFi.status() != WL_CONNECTED) { if (fresh) sayStored(); return; }
   Weight &w = waiting[0];
   char body[200];
   snprintf(body, sizeof body, "{\"id\":\"%s\",\"tag\":\"%s\",\"grams\":%.1f,\"scale\":\"%s\",\"age\":%lu}", w.id, w.tag, w.grams, w.onSmall ? "small" : "big", (unsigned long)((millis() - w.at) / 1000));
+  if (fresh) say(1000, "Wysyłam");
   String answer;
   const int status = post(body, answer);
   nextTry = millis();
   if (status == 200 || status == 400 || status == 409) {
     memmove(waiting, waiting + 1, --waitingCount * sizeof(Weight));
-    if (fresh && !waitingCount) { if (status == 200) report(answer); else soundError(); }
+    if (fresh && !waitingCount) { if (status == 200) report(answer); else { say(8000, "Błąd", "Zważ jeszcze raz"); soundError(); } }
   } else {
     nextTry += 20000;
-    if (fresh) { if (status == 401) soundError(); else soundStored(); }
+    if (fresh) { if (status == 401) { say(10000, "Zły kod", "Połącz wagę", "w aplikacji"); soundError(); } else sayStored(); }
   }
 }
 void keepWeight() {
+  finished = true;
   if (waitingCount == MOST) memmove(waiting, waiting + 1, --waitingCount * sizeof(Weight));
   Weight &w = waiting[waitingCount++];
   makeId(w.id);
@@ -151,7 +232,8 @@ void settings() {
   WiFi.softAP(SETUP_NAME, SETUP_PASSWORD);
   DNSServer dns;
   dns.start(53, "*", WiFi.softAPIP());
-  bool finished = false;
+  say(0, "Wi-Fi: Waga", "hasło: wagawaga", "192.168.4.1");
+  bool saved = false;
   web.on("/", HTTP_GET, [] { showPage(); });
   web.on("/g", HTTP_GET, [] { web.send(200, "application/json", "{\"b\":\"" + String(big.grams(), 1) + "\",\"s\":\"" + String(small.grams(), 1) + "\"}"); });
   web.on("/zero", HTTP_POST, [] {
@@ -170,7 +252,7 @@ void settings() {
     store.putFloat(&p == &small ? "small" : "big", factor);
     showPage("Skalibrowane.");
   });
-  web.on("/save", HTTP_POST, [&finished] {
+  web.on("/save", HTTP_POST, [&saved] {
     String c = web.arg("c");
     c.replace(" ", "");
     c.toUpperCase();
@@ -180,12 +262,12 @@ void settings() {
     if (web.arg("w").length()) store.putString("password", web.arg("w"));
     if (c.length()) store.putString("code", c);
     web.send(200, "text/html; charset=utf-8", "<!doctype html><meta charset=utf-8><p>Zapisane. Waga uruchamia się teraz ponownie.");
-    finished = true;
+    saved = true;
   });
   web.onNotFound([] { web.sendHeader("Location", "http://192.168.4.1/"); web.send(302); });
   web.begin();
   note(1500, 100); note(2000, 100); note(2500, 100);
-  while (!finished) { dns.processNextRequest(); web.handleClient(); readCells(); delay(1); }
+  while (!saved) { dns.processNextRequest(); web.handleClient(); readCells(); delay(1); }
   delay(1000);
   ESP.restart();
 }
@@ -197,6 +279,7 @@ void checkButton() {
   if (millis() - pressed < 40) return;
   big.tare();
   small.tare();
+  say(2000, "Wyzerowane");
   note(1500, 80);
 }
 
@@ -212,13 +295,15 @@ void setup() {
   code = store.getString("code", "");
   big.factor = store.getFloat("big", 0);
   small.factor = store.getFloat("small", 0);
+  startScreen();
+  say(0, "Uruchamiam");
   delay(300);
   nfcWorks = nfc.begin();
   if (!wifiName.length() || !code.length() || !big.factor) settings();
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(wifiName.c_str(), wifiPassword.c_str());
-  if (nfcWorks) soundTag(); else soundError();
+  if (nfcWorks) soundTag(); else { say(8000, "Czytnik NFC", "nie odpowiada"); soundError(); }
 }
 
 void loop() {
@@ -238,9 +323,11 @@ void loop() {
   }
   switch (weigher.step(millis())) {
     case Event::weighed: keepWeight(); sendNext(true); break;
-    case Event::noTag: case Event::overload: soundError(); break;
+    case Event::noTag: say(6000, "Nie widzę naklejki", "Przesuń butelkę", "w kółko"); soundError(); break;
+    case Event::overload: finished = true; say(6000, "Za ciężkie", "Zdejmij z wagi"); soundError(); break;
     case Event::none: if (waitingCount && due(nextTry)) sendNext(false);
   }
+  showNow();
   if (WiFi.status() != WL_CONNECTED) {
     nextHello = now;
     // The hotspot of a phone comes and goes
