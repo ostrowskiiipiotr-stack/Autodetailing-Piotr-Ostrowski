@@ -63,12 +63,12 @@ ${alternates.map(([l, url]) => `<link rel="alternate" hreflang="${l}" href="${ur
 <div class="buttons"><a class="button" href="#termin">${t.book}</a><a class="button light" href="${wa}" target="_blank" rel="noopener">${t.wa}</a></div></div>
 <figure class="compare" id="compare">
 <div class="photos">
-<img src="${up}photos/roof-before.webp" alt="${t.work.roof[0]}" width="1000" height="750" draggable="false">
-<img class="clean" src="${up}photos/roof-after.webp" alt="${t.work.roof[1]}" width="1000" height="750" draggable="false">
+<img src="${up}photos/wash.webp" alt="${t.work.wash[0]}" width="1080" height="675" draggable="false">
+<img class="clean" src="${up}photos/clean.webp" alt="${t.work.wash[1]}" width="1080" height="675" draggable="false">
 <span class="line" aria-hidden="true"></span>
 <input type="range" min="0" max="100" value="50" aria-label="${t.slider}">
 </div>
-<figcaption><span>${t.before}</span><small>${t.drag}</small><span>${t.after}</span></figcaption>
+<figcaption><span>${t.washing}</span><small>${t.drag}</small><span>${t.after}</span></figcaption>
 </figure>
 </section>
 

@@ -1,5 +1,5 @@
 // Network first: visitors always get the current page, the cache is only used offline.
-const CACHE = 'site-v12';
+const CACHE = 'site-v13';
 const FILES = ['/', '/pl/', '/en/', '/site.css', '/site.js', '/impressum.html', '/datenschutz.html', '/legal.css', '/fonts/fonts.css', '/icons/icon.svg',
   '/fonts/montserrat-latin-wght-normal.woff2', '/fonts/montserrat-latin-ext-wght-normal.woff2',
   '/fonts/cormorant-garamond-latin-300-normal.woff2', '/fonts/cormorant-garamond-latin-ext-300-normal.woff2'];

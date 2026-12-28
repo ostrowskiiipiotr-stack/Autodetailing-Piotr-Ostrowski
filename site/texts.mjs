@@ -7,8 +7,8 @@ export default {
     h1: 'Autoaufbereitung in Barsbüttel bei Hamburg',
     lead: 'Innenreinigung ab {interior} €, Politur ab {onestep} €, Keramik ab {ceramic} €. Ich mache jede Arbeit selbst und zeige Ihnen das Ergebnis bei der Übergabe.',
     book: 'Preis und Termin', wa: 'WhatsApp', waText: 'Hallo Piotr, ich interessiere mich für eine Fahrzeugaufbereitung.',
-    before: 'Vorher', after: 'Nachher', slider: 'Vorher und nachher vergleichen', drag: 'Dach eines VW Golf R, zum Ziehen',
-    work: { title: 'VW Golf R nach dem Winter', lead: 'Handwäsche, Dekontamination und Versiegelung.', roof: ['Dach mit Schmutzflecken', 'Dasselbe Dach sauber und versiegelt'], pairs: [
+    washing: 'Im Schaum', before: 'Vorher', after: 'Nachher', slider: 'Vorher und nachher vergleichen', drag: 'VW Golf R, zum Ziehen',
+    work: { title: 'VW Golf R nach dem Winter', lead: 'Handwäsche, Dekontamination und Versiegelung.', wash: ['VW Golf R, ganz mit weißem Schaum bedeckt', 'Dasselbe Auto sauber und glänzend'], pairs: [
       { photos: [['rear-before', 'Heck mit einer grauen Schicht aus Straßenschmutz'], ['hood-after', 'Saubere Motorhaube, in der sich die Halle spiegelt']], text: 'So kam das Auto an, und so glänzt die Haube danach.' },
       { photos: [['side-before', 'Kotflügel und Schweller mit Schmutz und Staub'], ['side-after', 'Sauberer Kotflügel, in dem sich der Boden spiegelt']], text: 'Kotflügel und Schweller, erst die rechte, dann die linke Autoseite.' }] },
     packages: { title: 'Pakete und Preise', lead: 'Der Preis hängt von der Größe Ihres Autos ab. Transporter und LKW berechne ich einzeln.', sizes: ['Kleinwagen', 'Limousine, Kombi', 'SUV, Van'], time: 'Dauer', half: 'halber Tag', day: '1 Tag', days: '{n} Tage', details: 'Was ich mache', choose: 'Auswählen', extras: 'Dazu buchen', from: 'ab {p} €', tax: 'Alle Preise sind Endpreise. Nach § 19 UStG wird keine Umsatzsteuer berechnet.' },
@@ -39,8 +39,8 @@ export default {
     h1: 'Auto detailing w Barsbüttel koło Hamburga',
     lead: 'Wnętrze od {interior} €, polerowanie od {onestep} €, ceramika od {ceramic} €. Każde auto robię sam i przy odbiorze pokazuję Ci efekt.',
     book: 'Cena i termin', wa: 'WhatsApp', waText: 'Cześć Piotr, interesuje mnie detailing auta.',
-    before: 'Przed', after: 'Po', slider: 'Porównaj przed i po', drag: 'Dach VW Golfa R, przesuń',
-    work: { title: 'VW Golf R po zimie', lead: 'Mycie ręczne, dekontaminacja i zabezpieczenie lakieru.', roof: ['Dach z plamami brudu', 'Ten sam dach czysty i zabezpieczony'], pairs: [
+    washing: 'W pianie', before: 'Przed', after: 'Po', slider: 'Porównaj przed i po', drag: 'VW Golf R, przesuń',
+    work: { title: 'VW Golf R po zimie', lead: 'Mycie ręczne, dekontaminacja i zabezpieczenie lakieru.', wash: ['VW Golf R cały w białej pianie', 'To samo auto czyste i błyszczące'], pairs: [
       { photos: [['rear-before', 'Tył auta pokryty szarą warstwą brudu z drogi'], ['hood-after', 'Czysta maska, w której odbija się hala']], text: 'Tak auto przyjechało, a tak maska błyszczy po pracy.' },
       { photos: [['side-before', 'Błotnik i próg z brudem i kurzem'], ['side-after', 'Czysty błotnik, w którym odbija się podłoga']], text: 'Błotnik i próg, najpierw prawa, potem lewa strona auta.' }] },
     packages: { title: 'Pakiety i ceny', lead: 'Cena zależy od wielkości auta. Busy i ciężarówki wyceniam indywidualnie.', sizes: ['Małe auto', 'Sedan, kombi', 'SUV, van'], time: 'Czas', half: 'pół dnia', day: '1 dzień', days: '{n} dni', details: 'Co robię', choose: 'Wybierz', extras: 'Dodatki', from: 'od {p} €', tax: 'To ceny końcowe. Zgodnie z § 19 UStG nie doliczam podatku VAT.' },
@@ -71,8 +71,8 @@ export default {
     h1: 'Car detailing in Barsbüttel near Hamburg',
     lead: 'Interior from €{interior}, polishing from €{onestep}, ceramic from €{ceramic}. I do all the work myself and show you the result when you collect the car.',
     book: 'Price and date', wa: 'WhatsApp', waText: 'Hi Piotr, I am interested in detailing for my car.',
-    before: 'Before', after: 'After', slider: 'Compare before and after', drag: 'Roof of a VW Golf R, drag to compare',
-    work: { title: 'VW Golf R after the winter', lead: 'Hand wash, decontamination and paint sealant.', roof: ['Roof with spots of dirt', 'The same roof, clean and sealed'], pairs: [
+    washing: 'In foam', before: 'Before', after: 'After', slider: 'Compare before and after', drag: 'VW Golf R, drag to compare',
+    work: { title: 'VW Golf R after the winter', lead: 'Hand wash, decontamination and paint sealant.', wash: ['VW Golf R covered in white foam', 'The same car, clean and shiny'], pairs: [
       { photos: [['rear-before', 'Rear of the car under a grey layer of road dirt'], ['hood-after', 'Clean bonnet reflecting the workshop']], text: 'How the car arrived, and how the bonnet shines afterwards.' },
       { photos: [['side-before', 'Wing and sill with dirt and dust'], ['side-after', 'Clean wing reflecting the floor']], text: 'Wing and sill, first the right and then the left side of the car.' }] },
     packages: { title: 'Packages and prices', lead: 'The price depends on the size of your car. I quote vans and trucks individually.', sizes: ['Small car', 'Saloon, estate', 'SUV, van'], time: 'Time', half: 'half a day', day: '1 day', days: '{n} days', details: 'What I do', choose: 'Choose', extras: 'Extras', from: 'from {p} €', tax: 'All prices are final. No VAT is charged under § 19 UStG.' },
