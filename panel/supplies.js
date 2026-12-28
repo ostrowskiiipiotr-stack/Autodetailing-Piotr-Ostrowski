@@ -9,6 +9,7 @@ const packsToOrder = s => s.buy ?? (toBuy(s) ? Math.min(99, Math.max(1, Math.cei
 const shopLink = s => s.link || 'https://www.detailing-house.pl/szukaj?szukaj=tak&fraza=' + encodeURIComponent(s.name).replace(/%20/g, '+');
 
 /* Order list */
+let orderWritten = false; // The order went out by e-mail, so the shop's website will not report it
 function showOrder() {
   const list = stock.filter(s => s.buy !== null || toBuy(s)), chosen = list.filter(packsToOrder), sum = chosen.reduce((n, s) => n + s.price * s.pack * packsToOrder(s), 0);
   // A product that nobody needs leaves the list with its last package
@@ -23,17 +24,27 @@ function showOrder() {
   $('order-sum').textContent = chosen.length ? `Razem około ${euro(Math.round(sum))}${chosen.some(s => !s.price) ? ', bez produktów, które nie mają ceny' : ''}.` : '';
   $('order-actions').hidden = !chosen.length;
   // With the shop's e-mails the order saves itself, and a second entry would count it twice
-  $('order-done').hidden = !!orderMail.last;
-  $('order-how').textContent = orderMail.last ? 'Gdy zapłacisz, zamówienie zapisze się samo z maila sklepu.' : 'Gdy zapłacisz, kliknij „Zamówione, zapisz”.';
+  $('order-done').hidden = !!orderMail.last && !orderWritten;
+  $('order-how').textContent = orderMail.last ? 'Zakup na stronie sklepu zapisze się sam. Po wysłaniu maila kliknij „Zamówione, zapisz”.' : 'Po zamówieniu kliknij „Zamówione, zapisz”.';
 }
+// The mail app opens with the finished text. The owner reads it and sends it himself.
+const orderText = () => ['Dzień dobry,', 'chciałbym zamówić:', stock.filter(packsToOrder).map((s, i) => `${i + 1}. ${s.name}${s.code ? `, nr ${s.code}` : ''}: ${packsToOrder(s)} szt.`).join('\n'),
+  'Proszę o podanie łącznej kwoty z wysyłką do Niemiec i o link do płatności.', 'Pozdrawiam\nPiotr Ostrowski\ntel. +49 176 4152 8287'].join('\n\n');
+$('order-write').onclick = () => {
+  location.href = 'mailto:biuro@detailing-house.pl?subject=' + encodeURIComponent('Zamówienie, Piotr Ostrowski') + '&body=' + encodeURIComponent(orderText().replace(/\n/g, '\r\n'));
+  orderWritten = true;
+  showOrder();
+  say('Gdy wyślesz maila, wróć tutaj i kliknij „Zamówione, zapisz”.');
+};
 $('order-copy').onclick = e => run(e.target, async () => {
-  await navigator.clipboard.writeText(stock.filter(packsToOrder).map(s => `${packsToOrder(s)} × ${s.name}`).join('\n'));
+  await navigator.clipboard.writeText(stock.filter(packsToOrder).map(s => `${packsToOrder(s)} × ${s.name}${s.code ? ` (nr ${s.code})` : ''}`).join('\n'));
   say('Lista skopiowana.');
 });
 $('order-done').onclick = e => run(e.target, async () => {
   const items = stock.filter(packsToOrder).map(s => ({ stock_id: s.id, packs: packsToOrder(s) }));
   if (!confirm(`Czy zamówienie w sklepie jest już złożone? Zapiszę je w Zakupach (produkty: ${items.length}).`)) return;
   const { id } = await api('admin/order', 'POST', { items });
+  orderWritten = false;
   purchaseKind = 'order';
   await openTab('purchases');
   await openPurchase(purchases.find(p => p.id === id));

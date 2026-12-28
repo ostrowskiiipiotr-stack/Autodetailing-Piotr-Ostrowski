@@ -91,11 +91,11 @@ export async function financeRoute(path, method, env, body) {
     if ((!id && method === 'POST') || (id && !action && method === 'PUT')) {
       const link = text(body.link, 300);
       if (link && !/^https:\/\/\S+$/.test(link)) throw new HttpError(400, 'bad_link');
-      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, body.pack, link, now()];
+      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, body.pack, link, text(body.code, 40), now()];
       if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3]) || typeof s[5] !== 'number' || !(s[5] >= 0 && s[5] <= 10000000) || !amount(s[7]) || !s[7]) throw invalid();
       const key = id || crypto.randomUUID();
-      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, pack = ?, link = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
-      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, pack, link, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
+      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, pack = ?, link = ?, code = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
+      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, pack, link, code, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
       return json({ id: key }, id ? 200 : 201);
     }
     if (id && method === 'DELETE') {

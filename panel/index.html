@@ -202,8 +202,8 @@
 <div id="stock-order" hidden>
 <ul id="order-list" class="orders"></ul>
 <p id="order-sum" class="lead"></p>
-<div id="order-actions"><div class="actions"><button id="order-done" class="primary">Zamówione, zapisz</button><button id="order-copy" class="secondary">Kopiuj listę</button></div>
-<p class="hint">Dodaj produkty do koszyka w sklepie przyciskiem „Otwórz w sklepie”. <span id="order-how"></span> Po dostawie zaznacz w zamówieniu „Dostarczone”, wtedy produkty dodadzą się do magazynu.</p></div>
+<div id="order-actions"><div class="actions"><button id="order-write" class="primary">Zamów mailem</button><button id="order-done" class="secondary">Zamówione, zapisz</button><button id="order-copy" class="secondary">Kopiuj listę</button></div>
+<p class="hint">„Zamów mailem” otwiera gotową wiadomość do Detailing House. Przeczytaj ją, popraw i wyślij. Możesz też kupić sam w sklepie. <span id="order-how"></span> Po dostawie zaznacz w zamówieniu „Dostarczone”, wtedy produkty dodadzą się do magazynu.</p></div>
 </div>
 <div id="stock-use" hidden>
 <p>Tyle zużywasz na jedno średnie auto. Gdy klikniesz w zleceniu „Zrobione”, aplikacja odejmie te ilości z magazynu.</p>
@@ -341,6 +341,7 @@
 <label class="check"><input id="stock-remind" type="checkbox">Przypominaj, żeby dokupić</label>
 <label>Cena € za opakowanie<input id="stock-price" inputmode="decimal" placeholder="0"></label>
 <p class="hint">Z tej ceny liczy się koszt chemii w zleceniu. Zakup zmienia ją sam.</p>
+<label>Numer produktu w sklepie<input id="stock-code" maxlength="40" autocomplete="off"></label>
 <label>Link do sklepu<input id="stock-link" type="url" maxlength="300" placeholder="Bez linku aplikacja wyszuka po nazwie"></label>
 <label>Notatka<input id="stock-note" maxlength="300"></label>
 <div id="stock-files" class="files"></div>

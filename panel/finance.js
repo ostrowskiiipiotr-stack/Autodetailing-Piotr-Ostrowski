@@ -141,6 +141,7 @@ function openStock(s) {
   $('stock-unit').value = s ? s.unit : 'ml';
   $('stock-pack').value = s ? showAmount(s.pack).replace(/\s/g, '') : '';
   $('stock-link').value = s ? s.link : '';
+  $('stock-code').value = s ? s.code : '';
   $('stock-qty').value = s ? showAmount(s.qty).replace(/\s/g, '') : '';
   $('stock-min').value = s ? showAmount(s.min_qty).replace(/\s/g, '') : '';
   $('stock-price').value = s?.price ? (s.price * s.pack / 100).toFixed(2).replace('.', ',') : '';
@@ -155,7 +156,7 @@ $('stock-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
     if (!amountOf($('stock-pack').value)) throw new ApiError('Wpisz, ile mieści jedno opakowanie.');
-    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), pack: amountOf($('stock-pack').value), link: $('stock-link').value.trim(), note: $('stock-note').value });
+    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), pack: amountOf($('stock-pack').value), link: $('stock-link').value.trim(), code: $('stock-code').value, note: $('stock-note').value });
     editedStock = { ...editedStock, id };
     await saveFiles($('stock-files'), 'stock', id);
     $('stock-dialog').close();

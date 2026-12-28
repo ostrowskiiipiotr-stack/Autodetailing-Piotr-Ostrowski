@@ -114,12 +114,12 @@ async function saveOrder(env, mail) {
   }
 }
 
-// The receipt comes a day later and does not name the order, so it goes to the newest paid order without one
+// The receipt comes a day later and does not name the order, so it goes to the newest order without one that is not known to be unpaid
 async function saveReceipt(env, number, data) {
   if (data.length > MAX_PDF) { console.error('receipt too large', data.length); return; }
   const name = number.replace(/\//g, '-') + '.pdf';
   if (await env.DB.prepare("SELECT 1 FROM files WHERE owner = 'purchases' AND name = ?").bind(name).first()) return;
-  let id = (await env.DB.prepare(`SELECT id FROM purchases p WHERE kind = 'order' AND shop = ? AND status = 'paid' AND date >= ?
+  let id = (await env.DB.prepare(`SELECT id FROM purchases p WHERE kind = 'order' AND shop = ? AND status IN ('', 'paid') AND date >= ?
     AND NOT EXISTS (SELECT 1 FROM files WHERE owner = 'purchases' AND owner_id = p.id AND type = 'application/pdf') ORDER BY date DESC, created_at DESC`).bind(SHOP, berlinDate(-30)).first())?.id;
   if (!id) {
     id = crypto.randomUUID();
