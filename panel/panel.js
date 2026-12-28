@@ -209,8 +209,27 @@ $('google-off').onclick = e => run(e.target, async () => {
 
 /* Notifications */
 const pushReady = 'serviceWorker' in navigator && 'PushManager' in window;
+// The scope has to be the address that the Android app opens. With "/" Chrome does not find the app
+// and shows the notifications under its own name and icon.
+const panelWorker = pushReady ? navigator.serviceWorker.register('/sw.js', { scope: '/panel/' }).then(async reg => {
+  const next = reg.active ? null : reg.waiting || reg.installing;
+  if (next) await new Promise(done => next.addEventListener('statechange', () => { if (next.state !== 'installed') done(); }));
+  return reg;
+}) : null;
+const subscribe = async reg => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: (await api('admin/push')).key });
+// Notifications switched on before this scope was used belong to the worker of the whole site
+async function movePush() {
+  const old = pushReady && (await navigator.serviceWorker.getRegistrations()).find(r => new URL(r.scope).pathname === '/');
+  const sub = old ? await old.pushManager.getSubscription() : null;
+  if (!sub || Notification.permission !== 'granted') return;
+  const { endpoint } = await subscribe(await panelWorker);
+  await api('admin/push', 'POST', { endpoint });
+  await api('admin/push', 'DELETE', { endpoint: sub.endpoint });
+  await sub.unsubscribe();
+}
 async function loadPush() {
-  const reg = pushReady ? await navigator.serviceWorker.ready : null;
+  await movePush();
+  const reg = pushReady ? await panelWorker : null;
   const sub = reg ? await reg.pushManager.getSubscription() : null;
   $('push-text').textContent = !pushReady ? 'Ta przeglądarka nie obsługuje powiadomień. Otwórz panel w Chrome.' :
     Notification.permission === 'denied' ? 'Powiadomienia są zablokowane. Włącz je dla tej strony w ustawieniach przeglądarki.' :
@@ -223,14 +242,13 @@ async function loadPush() {
   if (sub) await api('admin/push', 'POST', { endpoint: sub.endpoint });
 }
 $('push-btn').onclick = e => run(e.target, async () => {
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await panelWorker;
   const sub = await reg.pushManager.getSubscription();
   if (sub) {
     await api('admin/push', 'DELETE', { endpoint: sub.endpoint });
     await sub.unsubscribe();
   } else if (await Notification.requestPermission() === 'granted') {
-    const { key } = await api('admin/push');
-    await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await subscribe(reg);
   }
   await loadPush();
 });
@@ -269,6 +287,7 @@ document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => openT
 async function showApp() {
   $('login').hidden = true;
   $('app').hidden = $('logout').hidden = false;
+  movePush().catch(e => console.error('push', e));
   const view = location.hash.slice(1);
   if (view.startsWith('job-')) await openDetail(view.slice(4));
   else await openTab(loaders[view] ? view : 'bookings');
@@ -278,7 +297,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 if (pushReady) {
-  navigator.serviceWorker.register('/sw.js');
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'is-app') e.ports[0].postMessage(installed()); });
   navigator.serviceWorker.startMessages();
 }
