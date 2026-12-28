@@ -27,7 +27,7 @@ export function usualUse(job, recipes) {
 }
 export const usualForJob = async (env, job) => usualUse(job, await readRecipes(env));
 
-// Takes the usual quantities from the stock, once per job. A product that was already written down by hand is left alone,
+// Takes the usual quantities from the stock, once per job. A product that was already weighed or written down by hand is left alone,
 // and never more is taken than there is.
 export async function takeUsual(env, jobId) {
   const job = await env.DB.prepare('SELECT items, size, used FROM jobs WHERE id = ?').bind(jobId).first();
@@ -37,8 +37,8 @@ export async function takeUsual(env, jobId) {
     ...need.flatMap(n => {
       const id = crypto.randomUUID();
       return [
-        env.DB.prepare(`INSERT INTO job_use (id, created_at, job_id, stock_id, name, unit, qty, cost)
-          SELECT ?1, ?2, ?3, id, name, unit, MIN(?5, qty), CAST(ROUND(MIN(?5, qty) * price) AS INTEGER) FROM stock
+        env.DB.prepare(`INSERT INTO job_use (id, created_at, job_id, stock_id, name, unit, qty, cost, source)
+          SELECT ?1, ?2, ?3, id, name, unit, MIN(?5, qty), CAST(ROUND(MIN(?5, qty) * price) AS INTEGER), 'usual' FROM stock
           WHERE id = ?4 AND qty > 0 AND (SELECT used FROM jobs WHERE id = ?3) = 0 AND NOT EXISTS (SELECT 1 FROM job_use WHERE job_id = ?3 AND stock_id = ?4)`).bind(id, now(), jobId, n.stock_id, n.qty),
         env.DB.prepare('UPDATE stock SET qty = MAX(0, ROUND(qty - (SELECT qty FROM job_use WHERE id = ?1), 3)), updated_at = ?2 WHERE id = (SELECT stock_id FROM job_use WHERE id = ?1)').bind(id, now())
       ];

@@ -31,7 +31,7 @@ function demoData() {
       booking('b3', 'cancelled', saturday(1), 'full', 2, 'Kia Ceed', 'Sam Sample', { lang: 'en' })],
     jobs: [
       job('j1', 'c1', saturday(1), 'BMW X5', 'HH-XX 200', [item('Komplettaufbereitung', 429), item('Tierhaarentfernung', 49)], { days: 2, time: '09:00', note: 'Klucz odbiera żona klienta' }),
-      job('j2', 'c3', d(-2), 'Audi A4', 'OD-XX 300', [item('Innenreinigung', 239)], { status: 'done', hours: 10, use: [{ id: 'u1', stock_id: 's2', name: 'Interior Cleaner', unit: 'ml', qty: 80, cost: 56 }] }),
+      job('j2', 'c3', d(-2), 'Audi A4', 'OD-XX 300', [item('Innenreinigung', 239)], { status: 'done', hours: 10, use: [{ id: 'u1', stock_id: 's2', name: 'Interior Cleaner', unit: 'ml', qty: 80, cost: 56, source: 'usual' }] }),
       job('j3', 'c2', d(-5), 'Mercedes Vito', 'OD-XX 400', [item('Außenpflege', 199)], { status: 'done', hours: 5 }),
       job('j4', 'c1', golf.date, golf.car, golf.plate, golf.items, { status: 'done', hours: 15, other: 1500, days: 2, use: [{ id: 'u2', stock_id: 's1', name: 'Shampoo Neutral', unit: 'ml', qty: 20, cost: 18 }],
         photos: [{ id: picture('photos/rear-before.webp'), part: 'arrival' }, { id: picture('photos/clean.webp'), part: 'handover' }],
@@ -44,6 +44,8 @@ function demoData() {
       invoice('i1', 1, 'invoice', 'j4', d(-8), 'c1', golf.car, golf.items, { paid_at: today, paid_how: 'cash' })],
     settings: { taxNumber: '00/000/00000', iban: 'DE00 0000 0000 0000 0000 00', bankName: 'Musterbank', payDays: 14, firstNumber: 1 },
     stock: [{ ...product('s1', 'Shampoo Neutral', 'ml', 1000, 90, 100, 900, 'Sklep internetowy'), code: 'MS-1001' }, product('s2', 'Interior Cleaner', 'ml', 5000, 3700, 500, 3500), product('s3', 'Mikrofibry', 'Stk', 10, 24, 10, 1500), product('s4', 'Piana aktywna', 'ml', 5000, 1250, 500, 2450), product('s5', 'Płyn do szyb', 'ml', 1000, 40, 0, 600)],
+    containers: [['w1', 's2', 'bottle', 'butelka 0,5 l z atomizerem', '04:a1:b2:01', 62, 10, 471], ['w2', 's1', 'bottle', 'butelka 1 l', '04:a1:b2:02', 85, 0, 175], ['w3', 's2', 'canister', '5 l', null, 210, 0, 3870]]
+      .map(([id, stock_id, kind, label, tag, tare, water, weight]) => ({ id, stock_id, kind, label, tag, tare, water, weight, density: 1, history: [] })),
     recipes: [['wash', 's1', 20], ['wash', 's4', 50], ['interior', 's2', 80], ['interior', 's5', 30]].map(([stage, stock_id, qty]) => ({ stage, stock_id, qty })),
     stages: [['wash', 'Außenpflege', 'Komplettaufbereitung', 'One-Step-Politur'], ['interior', 'Innenreinigung', 'Komplettaufbereitung'], ['polish', 'One-Step-Politur']].map(([key, ...services]) => ({ key, services })),
     costs: [{ id: 'k1', date: today, category: 'tools', text: 'Mustershop: Poliermaschine', amount: 19480, stock_id: null, stock_qty: null }, { id: 'k2', date: d(-1), category: 'car', text: 'Paliwo', amount: 6000, stock_id: null, stock_qty: null }],
@@ -158,6 +160,33 @@ function demoAnswer(s, path, method, body) {
     if (action === 'buy') { find(s.stock, id).buy = body.packs; return {}; }
     if (action === 'use') { const p = find(s.stock, id); p.qty = Math.max(0, p.qty + body.change); return {}; }
     return save(s.stock, id ? {} : { buy: null });
+  }
+  if (area === 'containers') {
+    const inside = (c, g) => Math.round(g / (c.density + c.water) * 100) / 100;
+    if (get) return { containers: s.containers.map(({ history, ...c }) => { const p = find(s.stock, c.stock_id), w = history.at(-1); return { ...c, name: p.name, unit: p.unit, price: p.price, pack: p.pack, stock_qty: p.qty, last: w ? { kind: w.kind, at: w.at, qty: w.qty, undo: w.after === c.weight } : null }; }) };
+    if (!action) return save(s.containers, id ? {} : { history: [] });
+    const c = find(s.containers, id), p = find(s.stock, c.stock_id);
+    if (action === 'undo') {
+      const w = c.history.pop(), j = w.job_id && find(s.jobs, w.job_id);
+      p.qty += w.kind === 'control' ? -w.qty : w.qty;
+      if (j) j.use = j.use.filter(u => u.id !== w.use_id);
+      c.weight = w.before;
+      return {};
+    }
+    const { kind, weight, closed } = body, used = c.weight - weight, w = { kind, before: c.weight, after: weight, at: new Date().toISOString(), qty: 0, job_id: null };
+    if (c.tare && weight < c.tare - 2) return { error: 'too_light' };
+    if (kind === 'use' && used < -2) return { error: 'heavier' };
+    if (kind === 'refill' && used > 2) return { error: 'lighter' };
+    if (kind === 'use' && used > .3) {
+      const j = body.job_id && find(s.jobs, body.job_id);
+      w.qty = Math.min(p.qty, inside(c, used));
+      if (j) for (const u of j.use.filter(x => x.stock_id === p.id && x.source === 'usual')) { p.qty += u.qty; j.use.splice(j.use.indexOf(u), 1); }
+      if (j && w.qty) { useUp(j, p.id, w.qty); Object.assign(w, { job_id: j.id, use_id: j.use.at(-1).id }); j.use.at(-1).source = 'weighed'; } else p.qty -= w.qty;
+    }
+    if (kind === 'control') { w.qty = inside(c, weight - c.tare) + closed * p.pack + s.containers.filter(b => b.stock_id === p.id && b.kind === 'bottle').reduce((n, b) => n + inside(b, b.weight - b.tare), 0) - p.qty; p.qty += w.qty; }
+    c.weight = weight;
+    c.history.push(w);
+    return { qty: w.qty, unit: p.unit, cost: kind === 'use' ? Math.round(w.qty * p.price) : 0 };
   }
   if (area === 'recipes') {
     if (!get) s.recipes = [...s.recipes.filter(r => r.stage !== id), ...body.items.map(i => ({ ...i, stage: id }))];

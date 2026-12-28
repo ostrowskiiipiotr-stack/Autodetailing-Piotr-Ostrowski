@@ -6,6 +6,7 @@ import { jobsRoute } from './jobs.js';
 import { mailRoute, receiveMail } from './mail.js';
 import { purchasesRoute } from './purchases.js';
 import { isPushEndpoint, notifyOwner, readNotice, retryNotice, vapidPublicKey } from './push.js';
+import { scalesRoute } from './scales.js';
 import { suppliesRoute } from './supplies.js';
 import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
@@ -91,6 +92,7 @@ async function adminRoute(path, request, env, body) {
   if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
   if (/^(files|file|tools|purchases)(\/|$)/.test(path)) return purchasesRoute(path, method, env, body);
   if (/^(recipes|order)(\/|$)/.test(path)) return suppliesRoute(path, method, env, body);
+  if (/^containers(\/|$)/.test(path)) return scalesRoute(path, method, env, body);
   if (path === 'order-mail') return mailRoute(method, env);
   if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');

@@ -184,7 +184,7 @@ legend { margin-bottom: 8px; font-weight: 500; }
 dialog { width: min(640px, 100vw); max-width: none; max-height: 100dvh; margin: auto; padding: 0 20px; border: none; background: var(--card); color: var(--ink); overflow-y: auto; }
 dialog::backdrop { background: rgb(26 26 26 / .6); }
 dialog h2:first-child { font-size: 22px; }
-dialog .fields > .actions { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: var(--card); border-top: 1px solid var(--line); }
+dialog .fields > .actions:not(.top-actions) { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: var(--card); border-top: 1px solid var(--line); }
 dialog .danger { margin-left: auto; }
 
 /* Example mode */

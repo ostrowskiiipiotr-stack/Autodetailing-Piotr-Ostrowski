@@ -62,7 +62,7 @@ $('detail-costs').onsubmit = e => {
   });
 };
 function showUse() {
-  $('use-list').replaceChildren(...detail.use.map(u => el('li', {}, el('span', {}, u.name, el('small', { textContent: euro(u.cost) })),
+  $('use-list').replaceChildren(...detail.use.map(u => el('li', {}, el('span', {}, u.name, el('small', { textContent: euro(u.cost) + ({ usual: ', szacunek', weighed: ', z wagi' }[u.source] || '') })),
     el('label', {}, el('input', { value: showAmount(u.qty).replace(/\s/g, ''), inputMode: 'decimal', ariaLabel: `${u.name}, ilość`, onchange: e => run(e.target, async () => {
       const qty = amountOf(e.target.value);
       if (!qty) throw new ApiError('Wpisz ilość większą od zera albo usuń ten produkt.');
@@ -87,6 +87,7 @@ function showUseUnit() {
   $('use-unit').textContent = s ? `Ile zużyłeś (${unitName(s.unit)})` : 'Ile zużyłeś';
 }
 $('use-stock').onchange = showUseUnit;
+$('use-weigh').onclick = () => openScales(detailId);
 $('use-form').onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {

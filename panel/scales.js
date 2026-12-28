@@ -1,0 +1,185 @@
+'use strict';
+/* Bottles on the scale: scan the tag, type what the scale shows, and the consumption goes to the job. Uses the helpers of finance.js and supplies.js. */
+let containers = [], weighJob = null, weighed = null, editedContainer = null;
+const grams = n => showAmount(Math.round(n * 10) / 10) + ' g';
+const typed = n => showAmount(n).replace(/\s/g, '');
+const round2 = n => Math.round(n * 100) / 100;
+// The same calculation as on the server
+const concentrateOf = (g, c) => { const ml = g / (c.density + c.water); return round2(c.unit === 'g' ? ml * c.density : ml); };
+// The mixture in the bottle: concentrate and its water
+const mixtureOf = (g, c) => g * (1 + c.water) / (c.density + c.water);
+// Hundredths matter only for a coating of 30 ml
+const short = n => (n < 10 ? n : Math.round(n));
+const describe = (g, c) => { const n = amountUnit(short(concentrateOf(g, c)), c.unit); return c.water ? `${showAmount(Math.round(mixtureOf(g, c)))} ml płynu, czyli ${n} koncentratu` : n; };
+const containerName = c => [c.label, c.kind === 'canister' ? 'kanister' : c.water ? `1:${showAmount(c.water)}` : 'bez rozcieńczania'].filter(Boolean).join(', ');
+
+/* NFC. Only Chrome on Android can read tags, everywhere else the bottle is chosen from the list. */
+const nfcReady = 'NDEFReader' in window;
+let reader = null, onTag = null;
+async function startReading() {
+  if (reader) return;
+  const control = new AbortController(), nfc = new NDEFReader();
+  try { await nfc.scan({ signal: control.signal }); } catch (e) {
+    throw new ApiError(e.name === 'NotAllowedError' ? 'Telefon nie pozwolił czytać znaczników. Zezwól na NFC dla tej strony.' : e.name === 'NotReadableError' ? 'Włącz NFC w ustawieniach telefonu.' : 'Ten telefon nie czyta znaczników. Wybierz butelkę z listy.');
+  }
+  reader = control;
+  nfc.onreading = e => { if (e.serialNumber && onTag) onTag(e.serialNumber.toLowerCase()); };
+  nfc.onreadingerror = () => say('Nie udało się odczytać znacznika. Przyłóż go jeszcze raz.', true, document.querySelector('dialog[open] .msg') || $('msg'));
+}
+function stopReading() { reader?.abort(); reader = null; showReading(); }
+function showReading() {
+  $('weigh-scan').hidden = !nfcReady || !!reader;
+  $('weigh-scan-text').textContent = !nfcReady ? 'To urządzenie nie czyta znaczników. Wybierz butelkę z listy.' : reader ? 'Przyłóż telefon do znacznika na butelce.' : '';
+}
+// A tag that was held to the phone while the list is open
+function findTag(tag) {
+  if (currentView !== 'weigh' || $('container-dialog').open) return;
+  const c = containers.find(i => i.tag === tag);
+  if (c) { openWeigh(c); return; }
+  if ($('weigh-dialog').open) { say('Tego znacznika nie ma na żadnej butelce.', true, $('weigh-msg')); return; }
+  openContainer(null, tag);
+  say('Nowy znacznik. Wpisz, do której butelki należy.', false, $('container-msg'));
+}
+$('weigh-scan').onclick = e => run(e.target, async () => { onTag = findTag; await startReading(); showReading(); });
+$('container-scan').onclick = e => run(e.target, async () => {
+  onTag = tag => { $('container-tag').value = tag; onTag = findTag; $('container-untag').hidden = false; say('Znacznik odczytany. Zapisz butelkę.', false, $('container-msg')); };
+  await startReading();
+  showReading();
+  say('Przyłóż telefon do znacznika.', false, $('container-msg'));
+}, $('container-msg'));
+$('container-untag').onclick = () => { $('container-tag').value = ''; $('container-untag').hidden = true; };
+$('container-dialog').addEventListener('close', () => { onTag = findTag; });
+// Reading stops with the view, so that a tag elsewhere does nothing
+document.addEventListener('click', () => setTimeout(() => { if (reader && currentView !== 'weigh') stopReading(); }));
+window.addEventListener('popstate', () => { if (reader && currentView !== 'weigh') stopReading(); });
+
+/* List */
+function containerRow(c) {
+  const left = c.tare ? `W środku ${describe(Math.max(0, c.weight - c.tare), c)}` : `Ostatnio ${grams(c.weight)}`;
+  return el('li', {}, el('button', { onclick: () => openWeigh(c) }, icon(c.kind === 'canister' ? 'box' : 'scale'),
+    el('span', {}, c.name, el('small', { textContent: containerName(c) }), el('small', { textContent: left + (c.tag ? '' : ' · bez znacznika') })), icon('next')));
+}
+function showContainers() {
+  const q = $('weigh-search').value.trim().toLowerCase(), list = containers.filter(c => `${c.name} ${c.label}`.toLowerCase().includes(q));
+  const group = (title, items) => (items.length ? [el('h2', { textContent: title }), el('ul', { className: 'menu' }, ...items.map(containerRow))] : []);
+  $('weigh-search').hidden = containers.length < 8;
+  $('weigh-ready').hidden = !containers.length;
+  $('weigh-empty').hidden = !!containers.length;
+  $('weigh-empty').textContent = stock.some(s => s.unit !== 'Stk') ? 'Dodaj pierwszą butelkę: wybierz produkt, wpisz rozcieńczenie i zważ ją. Potem po każdym zleceniu wystarczy jedno ważenie.' : 'Dodaj najpierw produkty w Magazynie. Potem przypiszesz do nich butelki.';
+  $('container-list').replaceChildren(...(list.length ? [...group('Butelki', list.filter(c => c.kind === 'bottle')), ...group('Kanistry', list.filter(c => c.kind === 'canister'))] : [el('p', { className: 'empty', textContent: 'Nie ma takiej butelki.' })]));
+}
+// Jobs that have begun. The one of today comes first, otherwise the latest.
+function showWeighJobs() {
+  const begun = jobs.filter(j => j.date <= today).slice(0, 30), current = begun.find(j => lastDay(j.date, j.days) >= today) || begun[0];
+  if (weighJob === null || (weighJob && !jobs.some(j => j.id === weighJob))) weighJob = current?.id || '';
+  const chosen = jobs.find(j => j.id === weighJob), list = chosen && !begun.includes(chosen) ? [chosen, ...begun] : begun;
+  $('weigh-job').replaceChildren(...list.map(j => el('option', { value: j.id, textContent: `${j.car}${j.plate ? ` (${j.plate})` : ''}, ${day(j.date)}`, selected: j.id === weighJob })), el('option', { value: '', textContent: 'Bez zlecenia, tylko odejmij z magazynu', selected: !weighJob }));
+}
+async function loadScales() {
+  const [c, s] = await Promise.all([api('admin/containers'), api('admin/stock'), loadJobs()]);
+  ({ containers } = c);
+  ({ stock } = s);
+  showWeighJobs();
+  showContainers();
+  showReading();
+}
+function openScales(jobId) { weighJob = jobId; return openTab('weigh'); }
+$('weigh-job').onchange = () => { weighJob = $('weigh-job').value; };
+$('weigh-search').oninput = showContainers;
+
+/* Weighing */
+function openWeigh(c) {
+  weighed = c;
+  const canister = c.kind === 'canister', job = jobs.find(j => j.id === weighJob);
+  $('weigh-title').textContent = c.name;
+  $('weigh-info').textContent = `${containerName(c)}. Ostatnio: ${grams(c.weight)}. ${canister ? `W magazynie: ${amountUnit(c.stock_qty, c.unit)}.` : job ? `Zlecenie: ${job.car}.` : 'Bez zlecenia.'}`;
+  $('weigh-value').value = '';
+  $('weigh-closed').value = 0;
+  $('weigh-closed-row').hidden = !canister;
+  $('weigh-refill').hidden = canister;
+  $('weigh-save').textContent = canister ? 'Popraw stan' : 'Zapisz zużycie';
+  $('weigh-undo').hidden = !c.last?.undo;
+  say('', false, $('weigh-msg'));
+  showWeighResult();
+  if (!$('weigh-dialog').open) $('weigh-dialog').showModal();
+  $('weigh-value').focus();
+}
+const bottlesOf = c => containers.filter(b => b.stock_id === c.stock_id && b.kind === 'bottle' && b.tare).reduce((n, b) => n + concentrateOf(Math.max(0, b.weight - b.tare), b), 0);
+function showWeighResult() {
+  const c = weighed, box = $('weigh-result');
+  let g;
+  try { g = amountOf($('weigh-value').value); } catch { box.textContent = ''; return; }
+  const used = c.weight - g;
+  if (c.tare && g < c.tare - 2) box.textContent = 'To mniej, niż waży pusta butelka.';
+  else if (c.kind === 'canister') box.textContent = `Razem z butelkami: ${amountUnit(short(concentrateOf(Math.max(0, g - c.tare), c) + bottlesOf(c) + Number($('weigh-closed').value) * c.pack), c.unit)}. Aplikacja wpisze to do magazynu.`;
+  else if (used < -2) box.textContent = `Przybyło ${describe(-used, c)}. Kliknij „Dolałem”.`;
+  else if (used <= 0.3) box.textContent = 'Bez zużycia.';
+  else box.textContent = `Zużycie: ${describe(used, c)}${c.price ? `, ${euro(Math.round(concentrateOf(used, c) * c.price))}` : ''}.`;
+}
+$('weigh-value').oninput = $('weigh-closed').oninput = showWeighResult;
+async function saveWeighing(kind) {
+  const c = weighed, body = { kind, weight: amountOf($('weigh-value').value), job_id: weighJob || null };
+  if (kind === 'control') body.closed = Number($('weigh-closed').value);
+  const { qty, unit, cost } = await api(`admin/containers/${c.id}/weigh`, 'POST', body);
+  $('weigh-dialog').close();
+  await loadScales();
+  say(kind === 'refill' ? `${c.name}: dolewanie zapisane. Stan magazynu się nie zmienia, bo to ten sam koncentrat.` : kind === 'control' ? `${c.name}: stan poprawiony o ${qty > 0 ? '+' : ''}${amountUnit(qty, unit)}.` : qty ? `${c.name}: zużycie ${amountUnit(qty, unit)}${cost ? ', ' + euro(cost) : ''}. Zapisane.` : `${c.name}: bez zużycia. Zapisane.`);
+}
+$('weigh-dialog').firstElementChild.onsubmit = e => { e.preventDefault(); run(e.submitter, () => saveWeighing(weighed.kind === 'canister' ? 'control' : 'use'), $('weigh-msg')); };
+$('weigh-refill').onclick = e => run(e.target, () => saveWeighing('refill'), $('weigh-msg'));
+$('weigh-undo').onclick = e => run(e.target, async () => {
+  const { last } = weighed, what = { use: 'zużycie', refill: 'dolewanie', control: 'poprawkę stanu' }[last.kind];
+  if (!confirm(`Cofnąć ${what} z ${new Date(last.at).toLocaleString('pl', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' })}?`)) return;
+  await api(`admin/containers/${weighed.id}/undo`, 'POST');
+  $('weigh-dialog').close();
+  await loadScales();
+  say('Ostatnie ważenie cofnięte.');
+}, $('weigh-msg'));
+$('weigh-edit').onclick = () => { $('weigh-dialog').close(); openContainer(weighed); };
+
+/* A bottle or canister */
+function showKind() {
+  const canister = $('container-kind').value === 'canister';
+  $('container-water-row').hidden = $('container-water-hint').hidden = $('container-tare-hint').hidden = canister;
+  $('container-water').required = !canister;
+  $('container-tare').required = canister;
+}
+$('container-kind').onchange = showKind;
+function openContainer(c, tag = '') {
+  editedContainer = c || null;
+  $('container-title').textContent = c ? 'Butelka' : 'Nowa butelka';
+  say('', false, $('container-msg'));
+  $('container-stock').replaceChildren(el('option', { value: '', textContent: 'Wybierz produkt' }), ...stock.filter(s => s.unit !== 'Stk').map(s => el('option', { value: s.id, textContent: s.name, selected: s.id === c?.stock_id })));
+  $('container-kind').value = c ? c.kind : 'bottle';
+  $('container-label').value = c ? c.label : '';
+  $('container-water').value = c ? typed(c.water) : '';
+  $('container-tare').value = c?.tare ? typed(c.tare) : '';
+  $('container-weight').value = c ? typed(c.weight) : '';
+  $('container-density').value = c ? typed(c.density) : '1';
+  $('container-tag').value = c?.tag || tag;
+  $('container-scan').hidden = !nfcReady;
+  $('container-untag').hidden = !$('container-tag').value;
+  $('container-delete').hidden = !c;
+  showKind();
+  $('container-dialog').showModal();
+}
+$('container-new').onclick = () => openContainer();
+$('container-dialog').firstElementChild.onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const kind = $('container-kind').value, number = id => ($(id).value.trim() ? amountOf($(id).value) : 0);
+    await api('admin/containers' + (editedContainer ? '/' + editedContainer.id : ''), editedContainer ? 'PUT' : 'POST', { stock_id: $('container-stock').value, kind, label: $('container-label').value, tag: $('container-tag').value,
+      water: kind === 'canister' ? 0 : amountOf($('container-water').value), tare: number('container-tare'), weight: amountOf($('container-weight').value), density: amountOf($('container-density').value) });
+    $('container-dialog').close();
+    await loadScales();
+    say('Butelka zapisana.');
+  }, $('container-msg'));
+};
+$('container-delete').onclick = e => run(e.target, async () => {
+  if (!confirm('Usunąć tę butelkę? Zapisane zużycie zostanie w zleceniach, a stan magazynu się nie zmieni.')) return;
+  await api('admin/containers/' + editedContainer.id, 'DELETE');
+  $('container-dialog').close();
+  await loadScales();
+}, $('container-msg'));
+
+Object.assign(loaders, { weigh: loadScales });

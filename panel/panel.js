@@ -33,6 +33,8 @@ async function api(path, method = 'GET', body) {
     no_tax_number: 'Wpisz najpierw Steuernummer: Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
     no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
     bad_ical: 'To nie jest tajny adres iCal. Powinien zaczynać się od https://calendar.google.com/calendar/ical/ i kończyć na basic.ics.', ical_failed: 'Google nie odpowiedział pod tym adresem. Sprawdź, czy skopiowałeś go w całości.',
+    too_light: 'Butelka waży mniej niż pusta. Sprawdź wynik albo popraw wagę pustej butelki w „Edytuj”.', heavier: 'Butelka waży więcej niż ostatnio. Jeśli ją uzupełniłeś, kliknij „Dolałem”.', lighter: 'Butelka waży mniej niż ostatnio. Najpierw zapisz zużycie, potem dolewanie.',
+    tag_used: 'Ten znacznik jest już przypisany do innej butelki.', no_undo: 'Nie ma już ważenia, które można cofnąć.',
     bad_link: 'Link musi zaczynać się od https://.', signed: 'Ta część jest już podpisana i nie da się jej zmienić.', example: 'W przykładach to nie działa. Wypróbuj to na prawdziwym wpisie.', files_full: 'Nie można dodać pliku. Limit to 20 plików na jeden wpis.', too_large: 'Ten plik jest za duży.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
     has_jobs: 'Ten klient ma zlecenia, dlatego nie można go usunąć.', has_invoice: 'Do tego zlecenia jest rachunek, dlatego nie można go usunąć.', too_many: 'Za dużo prób. Odczekaj minutę.'
   }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');

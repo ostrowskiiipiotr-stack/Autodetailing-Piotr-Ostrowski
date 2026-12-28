@@ -68,7 +68,7 @@ export async function documentsRoute(path, method, env, body) {
     if (typeof body.qty !== 'number' || !(body.qty > 0 && body.qty <= 1000000)) throw invalid();
     // The price of that day stays, unless the row had none
     await env.DB.batch([...(u.stock_id ? [addStock(env, u.stock_id, u.qty - body.qty)] : []),
-      env.DB.prepare('UPDATE job_use SET qty = ?, cost = ? WHERE id = ?').bind(body.qty, Math.round(body.qty * (u.cost ? u.cost / u.qty : u.price || 0)), id)]);
+      env.DB.prepare("UPDATE job_use SET qty = ?, cost = ?, source = '' WHERE id = ?").bind(body.qty, Math.round(body.qty * (u.cost ? u.cost / u.qty : u.price || 0)), id)]);
     return json({ ok: true });
   }
   if (area === 'use' && id && method === 'DELETE') {
