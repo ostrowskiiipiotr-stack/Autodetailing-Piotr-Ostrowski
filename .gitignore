@@ -5,3 +5,4 @@ android/.gradle
 android/**/build
 *.apk
 *.exe
+waga/**/build
