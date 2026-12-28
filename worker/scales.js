@@ -115,13 +115,15 @@ async function measure(env, body) {
   const { id, scale } = body, tag = text(body.tag, 60).toLowerCase(), grams = Math.round(body.grams * 10) / 10, plate = PLATES[scale];
   if (!/^[\da-f-]{36}$/.test(id) || !/^([\da-f]{2}:){3,9}[\da-f]{2}$/.test(tag) || !plate || !between(grams, 0.1, 20000) || !between(body.age ?? 0, 0, 7 * 86400)) throw invalid();
   // Sent again because the answer got lost
-  if (await env.DB.prepare('SELECT id FROM weighings WHERE id = ?').bind(id).first()) return { status: 'done' };
+  if (await env.DB.prepare('SELECT id FROM weighings WHERE id = ?').bind(id).first()) return { shown: { status: 'done' } };
   const at = new Date(Date.now() - (body.age || 0) * 1000), c = await env.DB.prepare(SELECT + ' WHERE c.tag = ?').bind(tag).first();
-  const finish = status => ({ status, last: { tag, grams, scale, status, at: at.toISOString() } });
+  const change = c ? Math.round((grams - c.weight) * 10) / 10 : 0;
+  // The display of the scale has room for about 18 letters, so the brand and the size are left out
+  const shown = c && { name: c.name.replace(/^ADBL /i, '').replace(/\s*\d+([.,]\d+)?\s*m?l\b/i, '').replace(/["\\]/g, ''), change };
+  const finish = status => ({ shown: { status, ...shown }, last: { tag, grams, scale, status, at: at.toISOString() } });
   if (!c) return finish('unknown');
   if (c.fine && scale === 'big') return finish('small');
   if (c.tare && grams < c.tare - TOLERANCE) return finish('light');
-  const change = grams - c.weight;
   // Small differences are left to add up, so that no consumption gets lost between two weighings
   if (change >= -plate.noise && change <= plate.refill) return finish('same');
   if (c.kind === 'canister') {
@@ -138,9 +140,9 @@ export async function scaleBox(request, env, body) {
     const { success } = await env.LOGIN_LIMIT.limit({ key: 'scale ' + (request.headers.get('cf-connecting-ip') || 'local') });
     throw new HttpError(success ? 401 : 429, success ? 'signed_out' : 'too_many');
   }
-  const { status, last } = body.hello ? { status: 'hello' } : await measure(env, body);
+  const { shown, last } = body.hello ? { shown: { status: 'hello' } } : await measure(env, body);
   await putSetting(env, 'scale_box', { ...box, seen: now(), last: last || box.last });
-  return json({ status });
+  return json(shown);
 }
 async function newCode(env) {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.getRandomValues(new Uint8Array(16))].map(n => letters[n % 32]).join('');
