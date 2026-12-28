@@ -1,6 +1,8 @@
 // Bottles on the scale. The app knows what a bottle weighed last time, so one weighing after a job gives the consumption.
 // The weight is typed in the panel, or sent by the scale box (folder "waga"), which signs in with its own code.
 import { addStock } from './finance.js';
+import PROGRAM from './program.js';
+import { readStock, runsOut } from './supplies.js';
 import { HttpError, addDays, berlinDate, getSetting, json, putSetting, sha256 } from './util.js';
 
 const NOISE = 0.3, TOLERANCE = 2; // Grams: what the scale may show for the same bottle, and what is still not a refill
@@ -110,6 +112,28 @@ async function jobOf(env, date) {
 // What each plate may show for the same bottle, and what counts as filled up, in grams
 const PLATES = { big: { noise: 2, refill: 6 }, small: { noise: 0.3, refill: 1 } };
 const readBox = env => getSetting(env, 'scale_box', null);
+const short = (n, unit) => (n >= 1000 ? [n / 1000, unit === 'g' ? 'kg' : 'l', 1] : [n, unit, n < 10 ? 1 : 0]);
+const spoken = (n, unit) => { const [v, u, digits] = short(n, unit); return `${String(Number(v.toFixed(digits))).replace('.', ',')} ${u}`; };
+
+/* Mixing: the panel says how much, and the scale leads through it when the bottle is put on it the next time */
+const MIX_MINUTES = 30;
+// Grams of water and of concentrate for a volume of the mixture
+export function mixture(ml, { water, density }) {
+  const part = ml / (1 + water);
+  return { water: Math.round(part * water * 10) / 10, concentrate: Math.round(part * density * 10) / 10 };
+}
+async function orderMix(env, body) {
+  const c = await readContainer(env, text(body.container_id, 36));
+  if (c.kind !== 'bottle' || !c.water || !c.tag || !between(body.ml, 20, 5000)) throw invalid();
+  await putSetting(env, 'scale_mix', { container_id: c.id, tag: c.tag, ...mixture(body.ml, c), at: Date.now(), given: null });
+}
+// Handed out once. The same weight sent again, because the answer got lost, gets it again.
+async function takeMix(env, { id, tag, age = 0 }) {
+  const mix = await getSetting(env, 'scale_mix', null);
+  if (!mix || age > 60 || mix.tag !== text(tag, 60).toLowerCase() || Date.now() - mix.at > MIX_MINUTES * 60000 || (mix.given && mix.given !== id)) return null;
+  await putSetting(env, 'scale_mix', { ...mix, given: id });
+  return { water: mix.water, concentrate: mix.concentrate };
+}
 
 async function measure(env, body) {
   const { id, scale } = body, tag = text(body.tag, 60).toLowerCase(), grams = Math.round(body.grams * 10) / 10, plate = PLATES[scale];
@@ -124,15 +148,20 @@ async function measure(env, body) {
   if (!c) return finish('unknown');
   if (c.fine && scale === 'big') return finish('small');
   if (c.tare && grams < c.tare - TOLERANCE) return finish('light');
+  // What is left of the product altogether, after this weighing
+  const finishStock = async status => {
+    const s = (await readStock(env)).find(i => i.id === c.stock_id), done = finish(status);
+    return { ...done, shown: { ...done.shown, left: spoken(s.qty, s.unit), ...(runsOut(s) && { buy: true }) } };
+  };
   // Small differences are left to add up, so that no consumption gets lost between two weighings
-  if (change >= -plate.noise && change <= plate.refill) return finish('same');
+  if (change >= -plate.noise && change <= plate.refill) return finishStock('same');
   if (c.kind === 'canister') {
     await weigh(env, c.id, { kind: 'control', weight: grams }, { key: id, at: at.toISOString(), countClosed: true });
-    return finish('control');
+    return finishStock('control');
   }
   const kind = change > 0 ? 'refill' : 'use', date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(at);
   await weigh(env, c.id, { kind, weight: grams, job_id: kind === 'use' ? await jobOf(env, date) : null }, { key: id, at: at.toISOString(), noise: plate.noise });
-  return finish(kind);
+  return finishStock(kind);
 }
 export async function scaleBox(request, env, body) {
   const box = await readBox(env), code = /^Bearer ([A-Z2-9]{16})$/.exec(request.headers.get('authorization') || '')?.[1];
@@ -140,8 +169,16 @@ export async function scaleBox(request, env, body) {
     const { success } = await env.LOGIN_LIMIT.limit({ key: 'scale ' + (request.headers.get('cf-connecting-ip') || 'local') });
     throw new HttpError(success ? 401 : 429, success ? 'signed_out' : 'too_many');
   }
-  const { shown, last } = body.hello ? { shown: { status: 'hello' } } : await measure(env, body);
-  await putSetting(env, 'scale_box', { ...box, seen: now(), last: last || box.last });
+  const { shown, last } = body.hello ? { shown: { status: 'hello' } } : await measure(env, body), next = { ...box, seen: now(), last: last || box.last };
+  if (Number.isInteger(body.version)) next.version = body.version;
+  const mix = ['use', 'refill', 'same', 'done'].includes(shown.status) ? await takeMix(env, body) : null;
+  if (mix) Object.assign(shown, mix);
+  else if (box.update && next.version < PROGRAM.version) {
+    // Asked for once in the panel, handed out once. If it fails, the panel offers it again.
+    Object.assign(shown, { update: PROGRAM.version, size: PROGRAM.size, md5: PROGRAM.md5 });
+    next.update = false;
+  }
+  await putSetting(env, 'scale_box', next);
   return json(shown);
 }
 async function newCode(env) {
@@ -157,10 +194,17 @@ export async function scalesRoute(path, method, env, body) {
   if (area === 'scale' && !id && method === 'POST') return json({ code: await newCode(env) }, 201);
   if (area === 'scale' && !id && method === 'DELETE') { await env.DB.prepare("DELETE FROM settings WHERE key = 'scale_box'").run(); return json({ ok: true }); }
   if (area === 'scale' && id === 'job' && method === 'PUT') { await putSetting(env, 'weigh_job', { date: berlinDate(), job_id: text(body.job_id, 36) }); return json({ ok: true }); }
+  if (area === 'scale' && id === 'mix' && method === 'PUT') { await orderMix(env, body); return json({ ok: true }); }
+  if (area === 'scale' && id === 'update' && method === 'PUT') {
+    const box = await readBox(env);
+    if (!box || !(box.version < PROGRAM.version)) throw invalid();
+    await putSetting(env, 'scale_box', { ...box, update: true });
+    return json({ ok: true });
+  }
   if (area !== 'containers') throw new HttpError(404, 'not_found');
   if (!id && method === 'GET') {
     const [containers, recent, box, chosen] = await Promise.all([readContainers(env), readRecent(env), readBox(env), getSetting(env, 'weigh_job', null)]);
-    return json({ containers, recent, box: box && { seen: box.seen, last: box.last }, chosen: chosen?.date === berlinDate() ? chosen.job_id : null });
+    return json({ containers, recent, box: box && { seen: box.seen, last: box.last, version: box.version || null, latest: PROGRAM.version, update: !!box.update }, chosen: chosen?.date === berlinDate() ? chosen.job_id : null });
   }
   if (!id && method === 'POST') return json({ id: await saveContainer(env, null, body) }, 201);
   if (id && !action && method === 'PUT') { await readContainer(env, id); return json({ id: await saveContainer(env, id, body) }); }
