@@ -40,7 +40,7 @@ async function loadStats() {
   const contacts = ['booking', 'whatsapp', 'call', 'mail'], sums = [['Odwiedzający', sum('visitor'), before('visitor')], ['Wyświetlenia', sum('view'), before('view')], ['Kontakty', contacts.reduce((n, k) => n + sum(k), 0), contacts.reduce((n, k) => n + before(k), 0)]];
   // A comparison is only fair when the whole earlier period was counted
   const compare = data.first && data.first <= data.before;
-  $('stat-sums').replaceChildren(...sums.map(([name, n, old]) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: n.toLocaleString('pl') }), compare ? el('dd', { className: 'was', textContent: `wcześniej ${old.toLocaleString('pl')}` }) : null)));
+  $('stat-sums').replaceChildren(...sums.map(([name, n, old], i) => el('div', { className: i ? '' : 'main' }, el('dt', { textContent: name }), el('dd', { textContent: n.toLocaleString('pl') }), compare ? el('dd', { className: 'was', textContent: `wcześniej ${old.toLocaleString('pl')}` }) : null)));
   const visitors = sum('visitor');
   $('stat-empty').hidden = !!visitors;
   $('stat-body').hidden = !visitors;

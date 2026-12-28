@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Detailing Panel</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1a1a1a">
@@ -13,150 +13,212 @@
 <link rel="stylesheet" href="/panel/panel.css">
 </head>
 <body>
-<header class="top"><img src="/icons/logo-light.svg" alt=""><h1>Panel</h1><button id="install-top" class="link" hidden>Zainstaluj</button><button id="logout" class="link" hidden>Wyloguj</button></header>
-<main>
-<section id="login" hidden>
-<h2 id="login-title">Zaloguj się</h2>
+<svg class="sr" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5a3 3 0 0 0 6 0h5"/></symbol><symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-6h12l2 6v4z"/><path d="M4 12h16M6 16v2.5M18 16v2.5"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5c2.300.7 3.5 2.5 3.5 5.5"/></symbol><symbol id="i-invoice" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/></symbol><symbol id="i-money" viewBox="0 0 24 24"><path d="M4 20h16M6 20v-7M11 20V5M16 20v-10"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 5v15h16"/><path d="M7 15l4-5 3 3 5-7"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol></svg>
+<main id="login" hidden>
+<img src="/icons/logo.svg" alt="">
+<h1 id="login-title">Zaloguj się</h1>
 <p id="login-text">Użyj odcisku palca, twarzy albo blokady ekranu.</p>
 <button id="login-btn" class="primary">Zaloguj</button>
 <p id="login-hint" class="hint">Pierwszy raz na laptopie? Kliknij Zaloguj, wybierz w oknie przeglądarki telefon i zeskanuj nim kod QR. Na obu urządzeniach włącz Bluetooth.</p>
 <p id="login-msg" class="msg" role="alert"></p>
-</section>
+</main>
 <div id="app" hidden>
-<nav class="tabs" aria-label="Widoki">
-<button data-tab="bookings" aria-current="page">Rezerwacje</button>
-<button data-tab="jobs">Zlecenia</button>
-<button data-tab="clients">Klienci</button>
-<button data-tab="more">Więcej</button>
+<nav class="tabs" aria-label="Menu">
+<div class="brand"><img src="/icons/logo-light.svg" alt="">Detailing Panel</div>
+<button data-tab="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>Start</span></button>
+<button data-tab="bookings"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span>Rezerwacje</span></button>
+<button data-tab="jobs"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span>Zlecenia</span></button>
+<button data-tab="calendar"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>Kalendarz</span></button>
+<button data-tab="clients" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg><span>Klienci</span></button>
+<p>Pieniądze</p>
+<button data-tab="invoices" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-invoice"/></svg><span>Rachunki</span></button>
+<button data-tab="finance" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-money"/></svg><span>Zyski i koszty</span></button>
+<p>Firma</p>
+<button data-tab="stock" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span>Magazyn</span></button>
+<button data-tab="stats" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Statystyki strony</span></button>
+<button data-tab="settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Ustawienia</span></button>
+<button data-tab="more" class="narrow"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg><span>Więcej</span></button>
 </nav>
+<main>
 <p id="msg" class="msg" role="alert"></p>
-<section id="bookings"></section>
+<section id="home" hidden>
+<header class="head"><h1>Start</h1><p id="home-date"></p></header>
+<div class="actions top-actions"><button id="home-job" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Nowe zlecenie</button><button id="home-cost" class="secondary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj koszt</button></div>
+<div class="grid">
+<div><h2>Do zrobienia</h2><ul id="todo" class="menu"></ul></div>
+<div><h2>Najbliższe terminy</h2><ul id="upcoming" class="menu"></ul></div>
+</div>
+<h2 id="home-month"></h2>
+<dl id="home-sums" class="sums"></dl>
+</section>
+<section id="bookings" hidden>
+<header class="head"><h1>Rezerwacje</h1></header>
+<div id="booking-list" class="cards"></div>
+</section>
 <section id="jobs" hidden>
-<div class="actions top-actions"><button id="job-new" class="primary">Nowe zlecenie</button></div>
+<header class="head"><h1>Zlecenia</h1><button id="job-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Nowe zlecenie</button></header>
 <div id="job-list" class="cards"></div>
 </section>
 <section id="job" hidden>
-<div class="actions top-actions"><button id="detail-back" class="secondary">Wróć do zleceń</button><button id="detail-edit" class="secondary">Edytuj zlecenie</button></div>
-<h2 id="detail-title"></h2>
+<header class="head"><button id="detail-back" class="back always" aria-label="Wróć do zleceń"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1 id="detail-title"></h1><button id="detail-edit" class="secondary">Edytuj</button></header>
 <p id="detail-meta" class="meta"></p>
-<h2>Zysk ze zlecenia</h2>
+<div id="detail-next" class="actions top-actions"></div>
+<div class="parts" role="group" aria-label="Części zlecenia"><button data-show="job-info" aria-pressed="true">Zlecenie</button><button data-show="job-costs" aria-pressed="false">Koszty</button><button data-show="job-protocol" aria-pressed="false">Protokół</button><button data-show="job-warranty" aria-pressed="false">Gwarancja</button></div>
+<div id="job-info" class="grid"></div>
+<div id="job-costs" hidden>
+<div class="panel"><h2>Zysk ze zlecenia</h2>
 <dl id="detail-sums" class="sums"></dl>
 <form id="detail-costs" class="fields"><div class="trio">
 <label>Godziny pracy<input id="detail-hours" inputmode="decimal" placeholder="0"></label>
 <label>Hala €<input id="detail-hall" inputmode="decimal" placeholder="0"></label>
 <label>Inne koszty €<input id="detail-other" inputmode="decimal" placeholder="0"></label></div>
 <button class="primary">Zapisz koszty</button></form>
-<h2>Zużyta chemia</h2>
+</div>
+<div class="panel"><h2>Zużyta chemia</h2>
 <p id="use-empty" class="meta">Magazyn jest jeszcze pusty. Dodaj w nim produkty, a tutaj wybierzesz, co zużyłeś.</p>
 <ul id="use-list" class="plain"></ul>
 <form id="use-form" class="fields"><div class="trio">
 <label>Produkt<select id="use-stock" required></select></label>
 <label><span id="use-unit"></span><input id="use-qty" inputmode="decimal" required></label></div>
-<button class="secondary">Dodaj zużycie</button></form>
-<h2>Protokół przekazania</h2>
+<button class="secondary">Dodaj zużycie</button></form></div>
+</div>
+<div id="job-protocol" hidden>
 <div id="protocol"></div>
 <a id="protocol-print" class="secondary" hidden>Otwórz protokół</a>
-<h2>Karta gwarancyjna</h2>
-<p id="warranty-text"></p>
-<div class="actions"><button id="warranty-edit" class="secondary"></button><a id="warranty-print" class="secondary" hidden>Otwórz kartę</a></div>
-</section>
-<section id="clients" hidden>
-<div class="actions top-actions"><button id="client-new" class="primary">Nowy klient</button></div>
-<label for="client-search" class="sr">Szukaj klienta</label><input id="client-search" type="search" placeholder="Szukaj po nazwisku, firmie lub telefonie">
-<div id="client-list" class="cards"></div>
-</section>
-<section id="more" hidden>
-<ul class="menu">
-<li><button data-open="finance">Zyski i koszty</button></li>
-<li><button data-open="stock">Magazyn</button></li>
-<li><button data-open="invoices">Rachunki</button></li>
-<li><button data-open="stats">Statystyki strony</button></li>
-<li><button data-open="calendar">Kalendarz</button></li>
-<li><button data-open="settings">Ustawienia</button></li>
-</ul>
-</section>
-<section id="finance" hidden>
-<h2>Zyski i koszty</h2>
-<label class="row">Rok <select id="year"></select></label>
-<dl id="money-sums" class="sums"></dl>
-<p id="money-open"></p>
-<form id="tax-form" class="inline"><label>Podatek od zysku (%)<input id="tax" type="number" min="0" max="60" inputmode="numeric" required></label><button class="secondary">Zapisz</button></form>
-<p class="hint">To szacunek, ile odłożyć. Dokładny podatek zależy też od Twojej wypłaty z umowy o pracę i wyjdzie w rocznym rozliczeniu.</p>
-<div class="actions"><button id="cost-new" class="primary">Dodaj koszt</button><button id="export" class="secondary">Plik dla doradcy podatkowego</button></div>
-<table id="months" class="months"><caption>Miesiące</caption><thead><tr><th></th><th>Przychody</th><th>Koszty</th><th>Zysk</th></tr></thead><tbody id="month-rows"></tbody></table>
-<h2 id="cats-title">Na co idą pieniądze</h2>
-<ul id="cats" class="bars"></ul>
-<h2>Koszty</h2>
-<ul id="cost-list" class="menu"></ul>
-<p class="hint">Przychód liczy się w dniu, w którym zaznaczysz rachunek jako zapłacony. Zysk w miesiącach jest przed podatkiem.</p>
-</section>
-<section id="stock" hidden>
-<div class="actions top-actions"><button id="stock-new" class="primary">Nowy produkt</button></div>
-<label for="stock-search" class="sr">Szukaj produktu</label><input id="stock-search" type="search" placeholder="Szukaj produktu" hidden>
-<div id="stock-list" class="cards"></div>
-</section>
-<section id="stats" hidden>
-<h2>Statystyki strony</h2>
-<div class="periods" role="group" aria-label="Okres"><button data-days="7">7 dni</button><button data-days="30">30 dni</button><button data-days="90">90 dni</button><button data-days="365">Rok</button></div>
-<dl id="stat-sums" class="sums"></dl>
-<p id="stat-empty" class="empty" hidden>W tym okresie nikogo jeszcze nie policzono. Twoje własne wejścia nie są liczone, gdy jesteś zalogowany w panelu.</p>
-<div id="stat-body">
-<h3>Odwiedzający</h3>
-<p id="visit-read" class="read" aria-live="polite"></p>
-<div class="chart"><span id="visit-top"></span><div id="visit-bars" class="columns"></div></div>
-<div id="visit-axis" class="axis"></div>
-<details><summary>Pokaż jako tabelę</summary><table class="months"><tbody id="visit-rows"></tbody></table></details>
-<h3>Co robią na stronie</h3><ul id="stat-steps" class="bars"></ul>
-<h3>Skąd przychodzą</h3><ul id="stat-sources" class="bars"></ul>
-<h3>Usługi wybierane w kalkulatorze</h3><ul id="stat-services" class="bars"></ul>
-<h3>Pora dnia</h3><ul id="stat-hours" class="bars"></ul>
-<h3>Urządzenia</h3><ul id="stat-devices" class="bars"></ul>
-<h3>Kraje</h3><ul id="stat-countries" class="bars"></ul>
 </div>
-<p class="hint">Osoba, która wróci innego dnia, liczy się ponownie. Statystyki działają bez ciasteczek i nie zapisują, kto wszedł.</p>
-</section>
-<section id="invoices" hidden>
-<h2>Rachunki</h2>
-<p id="invoice-sum"></p>
-<ul id="invoice-list" class="menu"></ul>
+<div id="job-warranty" class="panel" hidden><h2>Karta gwarancyjna</h2>
+<p id="warranty-text"></p>
+<div class="actions"><button id="warranty-edit" class="secondary"></button><a id="warranty-print" class="secondary" hidden>Otwórz kartę</a></div></div>
 </section>
 <section id="calendar" hidden>
-<h2>Kiedy przyjmujesz auta</h2>
+<header class="head"><h1>Kalendarz</h1></header>
+<div class="parts" role="group" aria-label="Części kalendarza"><button data-show="cal-month" aria-pressed="true">Miesiąc</button><button data-show="cal-free" aria-pressed="false">Wolne dni</button><button data-show="cal-rules" aria-pressed="false">Zasady</button><button data-show="cal-google" aria-pressed="false">Google</button></div>
+<div id="cal-month">
+<div class="panel">
+<div class="month-head"><button id="month-prev" class="back always" aria-label="Poprzedni miesiąc"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="month-title" aria-live="polite"></h2><button id="month-next" class="back always" aria-label="Następny miesiąc"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+<div class="week" aria-hidden="true"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span></div>
+<div id="month-grid" class="week"></div>
+<p class="legend"><span><i class="job"></i>Zlecenie</span><span><i class="ask"></i>Zapytanie</span><span><i class="shut"></i>Zajęte</span><span><i class="extra"></i>Dodatkowo wolne</span></p>
+</div>
+<div id="month-day"></div>
+</div>
+<div id="cal-free" class="grid" hidden>
+<div class="panel"><h2>Dodatkowe wolne dni</h2>
+<p>Na przykład urlop. W te dni klienci mogą rezerwować, nawet jeśli to dzień roboczy.</p>
+<form id="extra-form" class="inline"><label>Od<input name="date" type="date" required></label><label>Do<input name="to" type="date"></label><button class="secondary">Dodaj</button></form>
+<ul id="extra" class="plain"></ul></div>
+<div class="panel"><h2>Dni zajęte</h2>
+<p>W te dni klienci nie zarezerwują terminu.</p>
+<form id="block-form" class="inline"><label>Od<input name="date" type="date" required></label><label>Do<input name="to" type="date"></label><button class="secondary">Dodaj</button></form>
+<ul id="blocked" class="plain"></ul></div>
+</div>
+<div id="cal-rules" hidden>
 <form id="cal-form">
+<div class="panel"><h2>Kiedy przyjmujesz auta</h2>
 <fieldset><legend>Dni tygodnia</legend><div id="weekdays" class="days"></div></fieldset>
 <label class="row">W piątek od godziny <input id="fridayFrom" type="time" required></label>
 <label class="check row"><span>Przyjmuję też w święta</span><input id="holidays" type="checkbox"></label>
 <label class="row">Ile aut dziennie <input id="perDay" type="number" min="1" max="10" inputmode="numeric"></label>
 <label class="row">Najwcześniej za ile dni <input id="noticeDays" type="number" min="0" max="30" inputmode="numeric"></label>
-<h2>Ile dni zajmuje pakiet</h2>
+</div>
+<div class="panel"><h2>Ile dni zajmuje pakiet</h2>
 <div id="packages"></div>
-<p class="hint">„Biorę wolne w pracy” oznacza, że klient może wybrać każdy dzień tygodnia.</p>
+<p class="hint">„Biorę wolne w pracy” oznacza, że klient może wybrać każdy dzień tygodnia.</p></div>
 <button class="primary">Zapisz</button>
 </form>
-<h2>Kalendarz Google</h2>
+</div>
+<div id="cal-google" class="panel" hidden><h2>Kalendarz Google</h2>
 <p id="google-text"></p>
 <form id="google-form" class="fields">
 <ol class="steps"><li>Na komputerze otwórz calendar.google.com i kliknij koło zębate, potem Ustawienia.</li><li>Po lewej kliknij nazwę swojego kalendarza, potem „Integracja kalendarza”.</li><li>Skopiuj „Tajny adres w formacie iCal” i wklej go tutaj.</li></ol>
 <label>Tajny adres iCal<input id="google-url" type="url" autocomplete="off" required></label>
 <button class="primary">Połącz</button></form>
-<button id="google-off" class="danger" hidden>Odłącz kalendarz</button>
-<h2>Dodatkowe wolne dni</h2>
-<p>Na przykład urlop. W te dni klienci mogą rezerwować, nawet jeśli to dzień roboczy.</p>
-<form id="extra-form" class="inline"><label>Od<input name="date" type="date" required></label><label>Do<input name="to" type="date"></label><button class="secondary">Dodaj</button></form>
-<ul id="extra" class="plain"></ul>
-<h2>Dni zajęte</h2>
-<p>W te dni klienci nie zarezerwują terminu.</p>
-<form id="block-form" class="inline"><label>Od<input name="date" type="date" required></label><label>Do<input name="to" type="date"></label><button class="secondary">Dodaj</button></form>
-<ul id="blocked" class="plain"></ul>
+<button id="google-off" class="danger" hidden>Odłącz kalendarz</button></div>
+</section>
+<section id="clients" hidden>
+<header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Klienci</h1><button id="client-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Nowy klient</button></header>
+<label for="client-search" class="sr">Szukaj klienta</label><input id="client-search" type="search" placeholder="Szukaj po nazwisku, firmie lub telefonie">
+<div id="client-list" class="cards"></div>
+</section>
+<section id="more" hidden>
+<header class="head"><h1>Więcej</h1></header>
+<ul class="menu">
+<li><button data-open="clients"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg><span>Klienci<small>Dane, kontakt, karta stałego klienta</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
+</ul>
+<h2>Pieniądze</h2>
+<ul class="menu">
+<li><button data-open="invoices"><svg class="icon" aria-hidden="true"><use href="#i-invoice"/></svg><span>Rachunki<small>Wystawione, opłacone i czekające</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
+<li><button data-open="finance"><svg class="icon" aria-hidden="true"><use href="#i-money"/></svg><span>Zyski i koszty<small>Ile zarabiasz i na co wydajesz</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
+</ul>
+<h2>Firma</h2>
+<ul class="menu">
+<li><button data-open="stock"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span>Magazyn<small>Co masz i co trzeba dokupić</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
+<li><button data-open="stats"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Statystyki strony<small>Ile osób ogląda Twoją stronę</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
+<li><button data-open="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Ustawienia<small>Powiadomienia, dane do rachunku, logowanie</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
+</ul>
+</section>
+<section id="invoices" hidden>
+<header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Rachunki</h1></header>
+<p id="invoice-sum" class="lead"></p>
+<ul id="invoice-list" class="menu"></ul>
+</section>
+<section id="finance" hidden>
+<header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Zyski i koszty</h1><label class="year"><span class="sr">Rok</span><select id="year"></select></label></header>
+<div class="parts" role="group" aria-label="Części"><button data-show="fin-sum" aria-pressed="true">Podsumowanie</button><button data-show="fin-costs" aria-pressed="false">Koszty</button></div>
+<div id="fin-sum">
+<dl id="money-sums" class="sums"></dl>
+<p id="money-open"></p>
+<div class="grid">
+<div class="panel" id="months-panel"><table id="months" class="months"><caption>Miesiące</caption><thead><tr><th></th><th>Przychody</th><th>Koszty</th><th>Zysk</th></tr></thead><tbody id="month-rows"></tbody></table></div>
+<div class="panel" id="cats-panel"><h2 id="cats-title">Na co idą pieniądze</h2>
+<ul id="cats" class="bars"></ul></div>
+<div class="panel"><h2>Podatek</h2>
+<form id="tax-form" class="inline"><label>Podatek od zysku (%)<input id="tax" type="number" min="0" max="60" inputmode="numeric" required></label><button class="secondary">Zapisz</button></form>
+<p class="hint">To szacunek, ile odłożyć. Dokładny podatek zależy też od Twojej wypłaty z umowy o pracę i wyjdzie w rocznym rozliczeniu.</p></div>
+</div>
+<p class="hint">Przychód liczy się w dniu, w którym zaznaczysz rachunek jako zapłacony. Zysk w miesiącach jest przed podatkiem.</p>
+<button id="export" class="secondary">Plik dla doradcy podatkowego</button>
+</div>
+<div id="fin-costs" hidden>
+<div class="actions top-actions"><button id="cost-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj koszt</button></div>
+<ul id="cost-list" class="menu"></ul>
+</div>
+</section>
+<section id="stock" hidden>
+<header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Magazyn</h1><button id="stock-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj</button></header>
+<label for="stock-search" class="sr">Szukaj produktu</label><input id="stock-search" type="search" placeholder="Szukaj produktu" hidden>
+<div id="stock-list"></div>
+</section>
+<section id="stats" hidden>
+<header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Statystyki strony</h1></header>
+<div class="periods" role="group" aria-label="Okres"><button data-days="7">7 dni</button><button data-days="30">30 dni</button><button data-days="90">90 dni</button><button data-days="365">Rok</button></div>
+<dl id="stat-sums" class="sums"></dl>
+<p id="stat-empty" class="empty" hidden>W tym okresie nikogo jeszcze nie policzono. Twoje własne wejścia nie są liczone, gdy jesteś zalogowany w panelu.</p>
+<div id="stat-body" class="grid">
+<div class="panel wide-panel"><h2>Odwiedzający</h2>
+<p id="visit-read" class="read" aria-live="polite"></p>
+<div class="chart"><span id="visit-top"></span><div id="visit-bars" class="columns"></div></div>
+<div id="visit-axis" class="axis"></div>
+<details><summary>Pokaż jako tabelę</summary><table class="months"><tbody id="visit-rows"></tbody></table></details></div>
+<div class="panel"><h2>Co robią na stronie</h2><ul id="stat-steps" class="bars"></ul></div>
+<div class="panel"><h2>Skąd przychodzą</h2><ul id="stat-sources" class="bars"></ul></div>
+<div class="panel"><h2>Usługi wybierane w kalkulatorze</h2><ul id="stat-services" class="bars"></ul></div>
+<div class="panel"><h2>Pora dnia</h2><ul id="stat-hours" class="bars"></ul></div>
+<div class="panel"><h2>Urządzenia</h2><ul id="stat-devices" class="bars"></ul></div>
+<div class="panel"><h2>Kraje</h2><ul id="stat-countries" class="bars"></ul></div>
+</div>
+<p class="hint">Osoba, która wróci innego dnia, liczy się ponownie. Statystyki działają bez ciasteczek i nie zapisują, kto wszedł.</p>
 </section>
 <section id="settings" hidden>
-<h2>Aplikacja</h2>
-<p id="install-text"></p>
-<button id="install-btn" class="primary" hidden>Zainstaluj aplikację</button>
-<h2>Powiadomienia</h2>
+<header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Ustawienia</h1></header>
+<div class="grid">
+<div class="panel"><h2>Powiadomienia</h2>
 <p id="push-text"></p>
-<div class="actions"><button id="push-btn" class="primary"></button><button id="push-test" class="secondary" hidden>Wyślij próbne</button></div>
-<h2>Dane do rachunku</h2>
+<div class="actions"><button id="push-btn" class="primary"></button><button id="push-test" class="secondary" hidden>Wyślij próbne</button></div></div>
+<div class="panel"><h2>Aplikacja</h2>
+<p id="install-text"></p>
+<button id="install-btn" class="primary" hidden>Zainstaluj aplikację</button></div>
+<div class="panel"><h2>Dane do rachunku</h2>
 <form id="invoice-form" class="fields">
 <label>Steuernummer<input id="inv-tax" maxlength="30" required></label>
 <p class="hint">Bez niej nie da się wystawić rachunku. Znajdziesz ją w pismach z Finanzamtu.</p>
@@ -166,23 +228,24 @@
 <label>Numer pierwszego rachunku w tym roku<input id="inv-first" type="number" min="1" max="9999" inputmode="numeric" required></label>
 <p class="hint">Jeśli w tym roku wystawiałeś już rachunki ręcznie, wpisz kolejny numer.</p>
 <button class="primary">Zapisz</button>
-</form>
-<h2>Logowanie</h2>
+</form></div>
+<div class="panel"><h2>Logowanie</h2>
 <p>Dodaj drugi telefon lub komputer. Zrób to na urządzeniu, na którym jesteś zalogowany.</p>
-<button id="add-key" class="secondary">Dodaj klucz logowania</button>
-</section>
+<div class="actions"><button id="add-key" class="secondary">Dodaj klucz logowania</button><button id="logout" class="quiet">Wyloguj</button></div></div>
 </div>
+</section>
 </main>
+</div>
 <dialog id="job-dialog" aria-labelledby="job-title"><form class="fields" method="dialog">
 <h2 id="job-title"></h2>
 <p id="job-msg" class="msg" role="alert"></p>
 <label>Klient<select id="job-client" required></select></label>
-<label>Data<input id="job-date" type="date" required></label>
-<label>Ile dni zajmie<input id="job-days" type="number" min="1" max="31" inputmode="numeric" required></label>
-<label class="check"><input id="job-half" type="checkbox">Zajmuje tylko pół dnia</label>
-<label>Godzina przyjazdu (opcjonalnie)<input id="job-time" type="time"></label>
-<label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
-<label>Tablica (opcjonalnie)<input id="job-plate" maxlength="20" autocapitalize="characters"></label>
+<div class="trio"><label>Data<input id="job-date" type="date" required></label>
+<label>Godzina<input id="job-time" type="time"></label></div>
+<div class="trio"><label>Ile dni zajmie<input id="job-days" type="number" min="1" max="31" inputmode="numeric" required></label>
+<label class="check"><input id="job-half" type="checkbox">Tylko pół dnia</label></div>
+<div class="trio"><label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
+<label>Tablica<input id="job-plate" maxlength="20" autocapitalize="characters"></label></div>
 <fieldset><legend>Usługi (po niemiecku, trafią na rachunek)</legend><div id="job-items"></div>
 <button type="button" id="item-add" class="secondary">Dodaj pozycję</button> <button type="button" id="item-reward" class="secondary" hidden>Dodaj rabat 20%</button>
 <p id="reward-text" class="hint" hidden></p></fieldset>
@@ -252,5 +315,6 @@
 <script src="/panel/stats.js"></script>
 <script src="/panel/doktexte.js"></script>
 <script src="/panel/documents.js"></script>
+<script src="/panel/overview.js"></script>
 </body>
 </html>

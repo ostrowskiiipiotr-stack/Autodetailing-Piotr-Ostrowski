@@ -47,6 +47,7 @@ self.addEventListener('notificationclick', e => {
     const panels = (await self.clients.matchAll({ type: 'window' })).filter(c => new URL(c.url).pathname.startsWith('/panel'));
     const apps = await Promise.all(panels.map(isApp));
     const app = panels[apps.indexOf(true)];
+    if (app) app.postMessage({ open: e.notification.data });
     return app ? app.focus() : self.clients.openWindow(e.notification.data);
   })());
 });

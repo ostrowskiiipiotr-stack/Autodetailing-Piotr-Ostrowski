@@ -127,7 +127,7 @@ export async function calendarRoute(path, method, env, body) {
   if (path === 'calendar' && method === 'GET') {
     const [blocked, extra] = (await env.DB.batch(['blocked_days', 'extra_days'].map(t => env.DB.prepare(`SELECT date FROM ${t} WHERE date >= ? ORDER BY date`).bind(berlinDate())))).map(r => r.results.map(d => d.date));
     const { services } = await availability(env), { connected, ok, days } = await googleDays(env);
-    return json({ ...(await calendarSettings(env)), blocked, extra, next: Object.fromEntries(Object.entries(services).map(([k, s]) => [k, s.dates.slice(0, 3)])), google: { connected, ok, days: days.length } });
+    return json({ ...(await calendarSettings(env)), blocked, extra, next: Object.fromEntries(Object.entries(services).map(([k, s]) => [k, s.dates.slice(0, 3)])), google: { connected, ok, days: days.length, dates: days } });
   }
   if (path === 'calendar' && method === 'PUT') {
     const weekdays = Array.isArray(body.weekdays) ? [...new Set(body.weekdays)].filter(d => int(d, 0, 6)) : null, packages = {};

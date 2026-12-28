@@ -16,19 +16,19 @@ async function loadFinance() {
   $('tax').value = tax;
   $('year').replaceChildren(...years.map(y => el('option', { value: y, textContent: y, selected: y === year })));
   $('year').parentElement.hidden = years.length < 2;
-  $('money-sums').replaceChildren(...[['Przychody', isum], ['Koszty', csum], ['Zysk', isum - csum], [`Podatek (${tax}%)`, isum - csum - afterTax(isum - csum)], ['Zostaje', afterTax(isum - csum)]].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: euro(v) }))));
+  $('money-sums').replaceChildren(...[['Zostaje po podatku', afterTax(isum - csum)], ['Przychody', isum], ['Koszty', csum], ['Zysk', isum - csum], [`Podatek (${tax}%)`, isum - csum - afterTax(isum - csum)]].map(([k, v], i) => el('div', { className: i ? '' : 'main' }, el('dt', { textContent: k }), el('dd', { textContent: euro(v) }))));
   $('money-open').textContent = open.n ? `Na zapłatę czeka jeszcze ${euro(open.total)} (rachunki: ${open.n}).` : '';
   const used = MONTHS.map((name, m) => {
     const inMonth = list => total(list.filter(i => Number(i.date.slice(5, 7)) === m + 1));
     return { name, income: inMonth(income), costs: inMonth(costs) };
   }).filter(m => m.income || m.costs).reverse();
-  $('months').hidden = !used.length;
+  $('months-panel').hidden = !used.length;
   $('month-rows').replaceChildren(...used.map(m => el('tr', {}, el('th', { scope: 'row', textContent: m.name }), ...[m.income, m.costs, m.income - m.costs].map(v => el('td', { textContent: euro(v) })))));
   const cats = Object.entries(CATEGORIES).map(([k, name]) => [name, total(costs.filter(c => c.category === k))]).filter(c => c[1]).sort((a, b) => b[1] - a[1]);
   $('cats').replaceChildren(...cats.map(([name, sum]) => el('li', {}, el('span', { textContent: name }), el('span', { className: 'price', textContent: euro(sum) }), el('i', { style: `width:${sum / csum * 100}%` }))));
-  $('cats-title').hidden = !cats.length;
+  $('cats-panel').hidden = !cats.length;
   $('cost-list').replaceChildren(...(costs.length ? costs.map(c => el('li', {}, el('button', { onclick: e => run(e.target, () => openCost(c)) },
-    el('span', {}, c.text, el('br'), el('span', { className: 'meta', textContent: day(c.date) + ' · ' + CATEGORIES[c.category] })), el('span', { className: 'price', textContent: euro(c.amount) })))) : [el('li', { className: 'empty', textContent: 'Nie ma jeszcze kosztów w tym roku.' })]));
+    el('span', {}, c.text, el('small', { textContent: day(c.date) + ' · ' + CATEGORIES[c.category] })), el('span', { className: 'price', textContent: euro(c.amount) })))) : [el('li', { className: 'empty', textContent: 'Nie ma jeszcze kosztów w tym roku.' })]));
   $('export').hidden = !income.length && !costs.length;
 }
 $('tax-form').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await api('admin/tax', 'PUT', { percent: Number($('tax').value) }); await loadFinance(); say('Zapisane.'); }); };
@@ -65,7 +65,6 @@ async function openCost(cost, item) {
 }
 const berlinToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
 $('cost-stock').onchange = () => { $('cost-qty').parentElement.hidden = !$('cost-stock').value; };
-const reload = () => run(null, $('stock').hidden ? loadFinance : loadStock);
 $('cost-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
@@ -73,7 +72,7 @@ $('cost-dialog').firstElementChild.onsubmit = e => {
     if (body.stock_id) body.stock_qty = amountOf($('cost-qty').value);
     await api('admin/costs' + (editedCost ? '/' + editedCost.id : ''), editedCost ? 'PUT' : 'POST', body);
     $('cost-dialog').close();
-    await reload();
+    await reloadView();
     say('Koszt zapisany.');
   }, $('cost-msg'));
 };
@@ -81,25 +80,28 @@ $('cost-delete').onclick = e => run(e.target, async () => {
   if (!confirm('Usunąć ten koszt na stałe?')) return;
   await api('admin/costs/' + editedCost.id, 'DELETE');
   $('cost-dialog').close();
-  await reload();
+  await reloadView();
 }, $('cost-msg'));
 $('cost-new').onclick = e => run(e.target, () => openCost());
 
 /* Stock */
 const toBuy = s => s.remind && s.qty <= s.min_qty;
+let openStockId = null;
+// A closed row shows what is there. A tap opens the buttons, so a long list stays short.
 function stockCard(s) {
   const step = s.unit === 'ml' ? 10 : s.unit === 'Stk' ? 1 : 0.5;
   const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
-  return el('article', {},
-    el('header', {}, el('h3', { textContent: s.name }), el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` })),
-    toBuy(s) ? el('p', { className: 'state due', textContent: s.qty ? 'Kończy się, dokup' : 'Brak, dokup' }) : null,
-    s.note ? el('p', { className: 'meta', textContent: s.note }) : null,
+  const row = el('details', { className: 'product', open: openStockId === s.id },
+    el('summary', {}, el('span', {}, s.name, s.note ? el('small', { textContent: s.note }) : null),
+      el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([s.qty ? 'Kończy się' : 'Brak', 'wait']) : null), icon('next')),
     el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
-      el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openStock(s) })));
+      el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'quiet', textContent: 'Edytuj', onclick: () => openStock(s) })));
+  row.ontoggle = () => { if (row.open) openStockId = s.id; else if (openStockId === s.id) openStockId = null; };
+  return row;
 }
 function showStock() {
   const q = $('stock-search').value.trim().toLowerCase(), list = stock.filter(s => s.name.toLowerCase().includes(q));
-  const group = (title, items) => (items.length ? [el('h2', { textContent: `${title} (${items.length})` }), ...items.map(stockCard)] : []);
+  const group = (title, items) => (items.length ? [el('h2', { textContent: `${title} (${items.length})` }), el('div', { className: 'panel rows' }, ...items.map(stockCard))] : []);
   $('stock-search').hidden = stock.length < 8;
   $('stock-list').replaceChildren(...(list.length ? [...group('Do kupienia', list.filter(toBuy)), ...group('W magazynie', list.filter(s => !toBuy(s) && s.qty)), ...group('Brak, bez przypominania', list.filter(s => !toBuy(s) && !s.qty))] :
     [el('p', { className: 'empty', textContent: stock.length ? 'Nie ma takiego produktu.' : 'Magazyn jest pusty. Dodaj środki, których używasz, a aplikacja pokaże, co się kończy.' })]));

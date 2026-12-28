@@ -30,7 +30,7 @@ async function api(path, method = 'GET', body) {
   throw new ApiError({
     bad_code: 'Ten link wygasł albo został już użyty. Poproś Claude o nowy.', unknown_passkey: 'Ten klucz nie jest dodany do panelu.',
     not_verified: 'Logowanie nie powiodło się. Spróbuj ponownie.', invalid: 'Sprawdź, czy wszystkie pola są dobrze wypełnione.',
-    no_tax_number: 'Wpisz najpierw Steuernummer: Więcej, Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
+    no_tax_number: 'Wpisz najpierw Steuernummer: Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
     no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
     bad_ical: 'To nie jest tajny adres iCal. Powinien zaczynać się od https://calendar.google.com/calendar/ical/ i kończyć na basic.ics.', ical_failed: 'Google nie odpowiedział pod tym adresem. Sprawdź, czy skopiowałeś go w całości.',
     signed: 'Ta część jest już podpisana i nie da się jej zmienić.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
@@ -54,7 +54,7 @@ async function run(button, action, box) {
 let setupCode = /^#start-([\w-]+)$/.exec(location.hash)?.[1];
 
 function showLogin() {
-  $('app').hidden = $('logout').hidden = true;
+  $('app').hidden = true;
   $('login').hidden = false;
   if (setupCode) {
     $('login-title').textContent = 'Włącz logowanie';
@@ -86,8 +86,8 @@ $('login-btn').onclick = e => run(e.target, async () => {
 }, $('login-msg'));
 $('logout').onclick = e => run(e.target, async () => {
   await api('auth/logout', 'POST');
-  $('bookings').replaceChildren();
-  showLogin();
+  history.replaceState(null, '', location.pathname);
+  location.reload(); // Leaves no customer data on the screen
 });
 $('add-key').onclick = e => run(e.target, async () => { await register(); say('Klucz dodany.'); });
 
@@ -97,9 +97,22 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter(c => c !== null));
   return node;
 }
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#i-' + name);
+  svg.append(use);
+  return svg;
+}
+// kind: wait (Piotr has to do something), plan, good, off
+const badge = ([text, kind]) => el('span', { className: 'badge ' + kind, textContent: text });
+const waLink = (phone, text) => el('a', { className: 'secondary', textContent: 'WhatsApp', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + waNumber(phone) + (text ? '?text=' + encodeURIComponent(text) : '') });
+const callLink = phone => el('a', { className: 'secondary', textContent: 'Zadzwoń', href: 'tel:' + phone.replace(/[^\d+]/g, '') });
 const waNumber = phone => { const n = phone.replace(/[^\d+]/g, ''); return n.startsWith('+') ? n.slice(1) : n.startsWith('00') ? n.slice(2) : n.replace(/^0/, '49'); };
 
-function card(b) {
+const bookingState = (b, today) => ({ new: ['Do potwierdzenia', 'wait'], confirmed: lastDay(b.date, b.days) < today ? ['Do zamknięcia', 'wait'] : ['Potwierdzone', 'plan'], done: ['Zrobione', 'good'], cancelled: ['Odwołane', 'off'] }[b.status]);
+function card(b, today) {
   const change = (label, cls, status, after) => el('button', { className: cls, textContent: label, onclick: e => run(e.target, async () => {
     await api('admin/bookings/' + b.id, 'PATCH', { status });
     await loadBookings();
@@ -112,16 +125,15 @@ function card(b) {
     await openTab('jobs');
     openJob(id);
   }) }));
-  if (b.status === 'confirmed') actions.push(change('Zrobione', 'secondary', 'done'));
-  actions.push(el('a', { className: 'secondary', textContent: 'WhatsApp', target: '_blank', rel: 'noopener', href: `https://wa.me/${waNumber(b.phone)}` + (b.status === 'confirmed' ? '?text=' + encodeURIComponent((CONFIRM[b.lang] || CONFIRM.de)(b)) : '') }));
-  actions.push(el('a', { className: 'secondary', textContent: 'Zadzwoń', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }));
-  if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'secondary', 'cancelled'));
+  actions.push(waLink(b.phone, b.status === 'confirmed' ? (CONFIRM[b.lang] || CONFIRM.de)(b) : ''), callLink(b.phone));
+  if (b.status === 'confirmed' && !b.job_id) actions.push(change('Zrobione', 'quiet', 'done'));
+  if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'quiet', 'cancelled'));
   if (b.status === 'cancelled') actions.push(change('Przywróć', 'secondary', 'new'));
   return el('article', {},
-    el('header', {}, el('h3', { textContent: daySpan(b.date, b.days) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
-      el('span', { className: 'price', textContent: b.price_low ? (b.price_low === b.price_high ? `${b.price_low} €` : `${b.price_low}–${b.price_high} €`) : 'do wyceny' })),
-    el('p', {}, el('strong', { textContent: b.car }), `, ${SIZES[b.size]}, ${CONDS[b.cond]}`),
-    el('p', { textContent: SERVICES[b.service] || b.service }),
+    el('header', {}, badge(bookingState(b, today)), el('span', { className: 'price', textContent: b.price_low ? (b.price_low === b.price_high ? `${b.price_low} €` : `${b.price_low}–${b.price_high} €`) : 'do wyceny' })),
+    el('h3', { textContent: b.car }),
+    el('p', { className: 'when', textContent: daySpan(b.date, b.days) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
+    el('p', { textContent: [SERVICES[b.service] || b.service, SIZES[b.size], CONDS[b.cond]].join(', ') }),
     el('p', { className: 'meta', textContent: [b.name, b.phone, b.email, 'język: ' + (LANGS[b.lang] || b.lang)].filter(Boolean).join(' · ') }),
     b.note ? el('p', { className: 'note', textContent: b.note }) : null,
     el('div', { className: 'actions' }, ...actions));
@@ -129,17 +141,13 @@ function card(b) {
 async function loadBookings() {
   const { bookings, today } = await api('admin/bookings');
   const pick = (...s) => bookings.filter(b => s.includes(b.status));
-  const group = (title, list, empty) => list.length || empty ? [el('h2', { textContent: title + (list.length ? ` (${list.length})` : '') }), ...(list.length ? list.map(card) : [el('p', { className: 'empty', textContent: empty })])] : [];
+  const group = (title, list, empty) => list.length || empty ? [el('h2', { textContent: title + (list.length ? ` (${list.length})` : '') }), ...(list.length ? list.map(b => card(b, today)) : [el('p', { className: 'empty', textContent: empty })])] : [];
   const old = pick('done', 'cancelled').reverse();
-  $('bookings').replaceChildren(
+  $('booking-list').replaceChildren(
     ...group('Do potwierdzenia', pick('new'), 'Nie ma nowych zapytań.'),
     ...group('Dzisiaj i później', pick('confirmed').filter(b => b.date >= today), 'Nie ma potwierdzonych terminów.'),
     ...group('Do zamknięcia', pick('confirmed').filter(b => b.date < today)),
-    ...(old.length ? [el('details', {}, el('summary', { textContent: `Zakończone i odwołane (${old.length})` }), ...old.map(b => {
-      const c = card(b);
-      c.querySelector('h3').textContent += b.status === 'done' ? ' · zrobione' : ' · odwołane';
-      return c;
-    }))] : []));
+    ...(old.length ? [el('details', {}, el('summary', { textContent: `Zakończone i odwołane (${old.length})` }), ...old.map(b => card(b, today)))] : []));
 }
 
 /* Calendar */
@@ -152,7 +160,8 @@ function dayList(id, path, dates) {
   }) }))));
 }
 async function loadCalendar() {
-  const c = await api('admin/calendar');
+  const [c, { bookings }, list] = await Promise.all([api('admin/calendar'), api('admin/bookings'), api('admin/jobs')]);
+  showMonth(c, appointments(list.jobs, bookings, list.today), list.today);
   $('weekdays').replaceChildren(...[[1, 'Pn'], [2, 'Wt'], [3, 'Śr'], [4, 'Cz'], [5, 'Pt'], [6, 'So'], [0, 'Nd']].map(([n, name]) =>
     el('label', {}, el('input', { type: 'checkbox', value: n, checked: c.weekdays.includes(n) }), el('span', { textContent: name }))));
   ['perDay', 'noticeDays', 'fridayFrom'].forEach(k => { $(k).value = c[k]; });
@@ -177,7 +186,6 @@ $('cal-form').onsubmit = e => {
       fridayFrom: $('fridayFrom').value, holidays: $('holidays').checked, packages });
     await loadCalendar();
     say('Zapisane.');
-    scrollTo(0, 0);
   });
 };
 [['block-form', 'blocked'], ['extra-form', 'extra']].forEach(([form, path]) => {
@@ -192,6 +200,8 @@ $('cal-form').onsubmit = e => {
     });
   };
 });
+// A wrong value in a closed package would stop saving without a word
+$('cal-form').addEventListener('invalid', e => { const box = e.target.closest('details'); if (box) box.open = true; }, true);
 $('google-form').onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
@@ -261,14 +271,14 @@ $('push-test').onclick = e => run(e.target, async () => {
 let installPrompt = null;
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function showInstall() {
-  $('install-btn').hidden = $('install-top').hidden = !installPrompt || installed();
+  $('install-btn').hidden = !installPrompt || installed();
   $('install-text').textContent = installed() ? 'Panel jest zainstalowany i działa jako aplikacja.' :
     installPrompt ? 'Zainstaluj panel, żeby otwierać go ikoną jak zwykłą aplikację.' :
     'Otwórz menu przeglądarki i wybierz „Zainstaluj” albo „Dodaj do ekranu głównego”. Na laptopie użyj Chrome lub Edge.';
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; showInstall(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; showInstall(); say('Aplikacja zainstalowana. Otworzysz ją ikoną Panel.'); });
-$('install-btn').onclick = $('install-top').onclick = async () => {
+$('install-btn').onclick = async () => {
   const prompt = installPrompt;
   installPrompt = null; // The browser allows each prompt only once
   await prompt.prompt();
@@ -278,26 +288,61 @@ showInstall();
 
 /* Views */
 const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings()]) };
-function openTab(name) {
-  document.querySelectorAll('.tabs button').forEach(b => (b.dataset.tab === name || (b.dataset.tab === 'jobs' && name === 'job') || (b.dataset.tab === 'more' && name !== 'job' && !document.querySelector(`[data-tab="${name}"]`))) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+let currentView = '';
+const reloadView = () => loaders[currentView]();
+// On a phone the views without a button of their own belong to "Więcej"
+function markTab(name) {
+  const tab = document.querySelector(`[data-tab="${name === 'job' ? 'jobs' : name}"]`);
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.classList.toggle('within', b.dataset.tab === 'more' && tab.classList.contains('wide'));
+    if (b === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+}
+// Every view has its own address, so the back button of the phone goes one view back instead of closing the app
+function openTab(name, address = '#' + name) {
+  if (location.hash !== address) history.pushState(null, '', address);
+  if (currentView !== name) { say(''); scrollTo(0, 0); }
+  currentView = name;
+  markTab(name);
   Object.keys(loaders).forEach(k => { $(k).hidden = k !== name; });
   return run(null, loaders[name]);
 }
-document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
+function openAddress() {
+  const view = location.hash.slice(1);
+  return view.startsWith('job-') ? openDetail(view.slice(4)) : openTab(loaders[view] ? view : 'home', loaders[view] ? undefined : location.hash);
+}
+document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
+document.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => openTab(b.dataset.open); });
+window.addEventListener('popstate', () => {
+  if ($('app').hidden) return;
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  openAddress();
+});
+// Parts of a long view, of which one is shown
+function showPart(id) {
+  const chosen = document.querySelector(`[data-show="${id}"]`);
+  for (const b of chosen.parentElement.children) {
+    b.setAttribute('aria-pressed', b === chosen);
+    $(b.dataset.show).hidden = b !== chosen;
+  }
+}
+document.querySelectorAll('[data-show]').forEach(b => { b.onclick = () => showPart(b.dataset.show); });
 async function showApp() {
   $('login').hidden = true;
-  $('app').hidden = $('logout').hidden = false;
+  $('app').hidden = false;
   movePush().catch(e => console.error('push', e));
-  const view = location.hash.slice(1);
-  if (view.startsWith('job-')) await openDetail(view.slice(4));
-  else await openTab(loaders[view] ? view : 'bookings');
+  await openAddress();
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !$('app').hidden && !$('bookings').hidden) run(null, loadBookings);
+  if (!document.hidden && !$('app').hidden && ['home', 'bookings'].includes(currentView)) run(null, reloadView);
 });
 
 if (pushReady) {
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'is-app') e.ports[0].postMessage(installed()); });
+  navigator.serviceWorker.addEventListener('message', e => { 
+    if (e.data === 'is-app') e.ports[0].postMessage(installed());
+    // A tapped notification, while the app is already open. Something half written stays on the screen.
+    else if (e.data.open && !$('app').hidden && !document.querySelector('dialog[open]')) { history.pushState(null, '', e.data.open); openAddress(); }
+  });
   navigator.serviceWorker.startMessages();
 }
 // The other scripts of the page add their views first

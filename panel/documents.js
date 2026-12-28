@@ -7,19 +7,20 @@ const hourly = (profit, hours) => (hours ? euro(Math.round(profit / hours)) + ' 
 let detailId = null, detail = null;
 
 function openDetail(id) {
+  if (detailId !== id) showPart('job-info');
   detailId = id;
-  scrollTo(0, 0);
-  return openTab('job');
+  return openTab('job', '#job-' + id);
 }
 async function loadDetail() {
   if (!detailId) return openTab('jobs');
-  const [d, s] = await Promise.all([api('admin/job/' + detailId), api('admin/stock')]);
+  const [d, s] = await Promise.all([api('admin/job/' + detailId), api('admin/stock'), loadJobs()]);
   detail = d;
   tax = d.tax;
   stock = s.stock;
   const j = d.job;
-  $('detail-title').textContent = [j.car, j.plate].filter(Boolean).join(', ');
-  $('detail-meta').textContent = [daySpan(j.date, j.days) + (j.time ? ', ' + j.time : ''), j.company || j.name, serviceNames(j.items)].join(' · ');
+  $('detail-title').replaceChildren(...[j.car, j.plate && el('span', { className: 'plate', textContent: j.plate })].filter(Boolean));
+  $('detail-meta').textContent = daySpan(j.date, j.days) + (j.time ? ', ' + j.time : '');
+  showInfo(jobs.find(i => i.id === detailId));
   $('detail-hours').value = j.hours ? plain(j.hours) : '';
   $('detail-hall').value = plain(j.hall / 100);
   $('detail-other').value = j.other ? plain(j.other / 100) : '';
@@ -29,6 +30,19 @@ async function loadDetail() {
   $('protocol-print').hidden = !d.protocol.arrival_at;
   $('protocol-print').href = '/panel/dokument.html?typ=protokoll&id=' + j.id;
   showWarranty();
+}
+
+function showInfo(j) {
+  if (!j) return; // Older than the 500 jobs of the list
+  const c = detail.job, row = (text, value) => el('div', {}, el('dt', { textContent: text }), el('dd', { textContent: value }));
+  $('detail-meta').prepend(badge(jobState(j, today)));
+  $('detail-next').replaceChildren(...jobSteps(j));
+  $('job-info').replaceChildren(
+    el('div', { className: 'panel' }, el('h2', { textContent: 'Klient' }), el('p', {}, el('strong', { textContent: c.company || c.name })), c.company && c.name ? el('p', { textContent: c.name }) : null,
+      ...[[c.street, c.city].filter(Boolean).join(', '), c.phone, c.email].filter(Boolean).map(textContent => el('p', { textContent })),
+      c.phone ? el('div', { className: 'actions' }, waLink(c.phone), callLink(c.phone)) : null),
+    el('div', { className: 'panel' }, el('h2', { textContent: 'Usługi' }), el('dl', { className: 'lines' }, ...j.items.map(i => row((i.qty > 1 ? i.qty + ' × ' : '') + i.text, i.price ? euro(i.qty * i.price) : 'bez ceny')), row('Razem', euro(jobTotal(j))))),
+    ...(j.note ? [el('div', { className: 'panel' }, el('h2', { textContent: 'Notatka' }), el('p', { className: 'text', textContent: j.note }))] : []));
 }
 
 /* Costs and profit */

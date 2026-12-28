@@ -14,31 +14,33 @@ let jobs = [], clients = [], today = '', tax = 30;
 const afterTax = profit => (profit > 0 ? Math.round(profit * (1 - tax / 100)) : profit);
 
 /* Jobs */
-function jobCard(j) {
-  const actions = [];
-  if (j.status === 'planned') actions.push(el('button', { className: 'primary', textContent: 'Zrobione', onclick: e => run(e.target, async () => {
+const jobState = (j, today) => (j.paid_at ? ['Zapłacone', 'good'] : j.invoice_id ? ['Czeka na zapłatę', 'wait'] : j.status === 'done' ? ['Do rachunku', 'wait'] : lastDay(j.date, j.days) < today ? ['Do zamknięcia', 'wait'] : ['Zaplanowane', 'plan']);
+// The next step comes first. It is filled once it is due.
+function jobSteps(j) {
+  const steps = [];
+  if (j.status === 'planned') steps.push(el('button', { className: j.date <= today ? 'primary' : 'secondary', textContent: 'Zrobione', onclick: e => run(e.target, async () => {
     await api('admin/jobs/' + j.id, 'PUT', { ...j, status: 'done' });
-    await loadJobs();
+    await reloadView();
   }) }));
-  if (j.invoice_id) actions.push(el('a', { className: 'secondary', textContent: 'Rachunek ' + j.invoice_number, href: '/panel/rechnung.html?id=' + j.invoice_id }));
-  else actions.push(el('button', { className: j.status === 'done' ? 'primary' : 'secondary', textContent: 'Wystaw rachunek', onclick: e => run(e.target, async () => {
+  if (j.invoice_id) steps.push(el('a', { className: 'secondary', textContent: 'Rachunek ' + j.invoice_number, href: '/panel/rechnung.html?id=' + j.invoice_id }));
+  else steps.push(el('button', { className: j.status === 'done' ? 'primary' : 'secondary', textContent: 'Wystaw rachunek', onclick: e => run(e.target, async () => {
     if (!confirm(`Wystawić rachunek na ${euro(jobTotal(j))}? Potem nie da się go zmienić, tylko anulować.`)) return;
     const { id } = await api('admin/invoices', 'POST', { job_id: j.id });
     location.href = '/panel/rechnung.html?id=' + id;
   }) }));
-  actions.push(el('button', { className: 'secondary', textContent: 'Zysk i dokumenty', onclick: () => openDetail(j.id) }));
-  actions.push(el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openJob(j.id) }));
+  return steps;
+}
+function jobCard(j) {
   const profit = jobProfit(j, j.material);
-  const state = !j.invoice_id ? '' : j.paid_at ? 'Zapłacone ' + day(j.paid_at) : 'Rachunek czeka na zapłatę';
   return el('article', {},
-    el('header', {}, el('h3', { textContent: daySpan(j.date, j.days) + (j.time ? ', ' + j.time : '') }), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
-    el('p', {}, el('strong', { textContent: j.car }), j.plate ? ', ' + j.plate : ''),
+    el('header', {}, badge(jobState(j, today)), el('span', { className: 'price', textContent: jobTotal(j) ? euro(jobTotal(j)) : 'bez ceny' })),
+    el('h3', { textContent: j.car }, j.plate ? el('span', { className: 'plate', textContent: j.plate }) : null),
+    el('p', { className: 'when', textContent: daySpan(j.date, j.days) + (j.time ? ', ' + j.time : '') }),
     el('p', { textContent: j.items.map(i => (i.qty > 1 ? i.qty + ' × ' : '') + i.text).join(', ') }),
     el('p', { className: 'meta', textContent: [j.client_company, j.client_name, j.phone].filter(Boolean).join(' · ') }),
-    state ? el('p', { className: j.paid_at ? 'state' : 'state due', textContent: state }) : null,
-    j.hours && jobTotal(j) ? el('p', { textContent: `Po podatku zostaje ${euro(afterTax(profit))}, ${hourly(afterTax(profit), j.hours)}` }) : null,
+    j.hours && jobTotal(j) ? el('p', { className: 'meta', textContent: `Po podatku zostaje ${euro(afterTax(profit))}, ${hourly(afterTax(profit), j.hours)}` }) : null,
     j.note ? el('p', { className: 'note', textContent: j.note }) : null,
-    el('div', { className: 'actions' }, ...actions));
+    el('div', { className: 'actions' }, jobSteps(j)[0], el('button', { className: 'secondary', textContent: 'Szczegóły', onclick: () => openDetail(j.id) }), el('button', { className: 'quiet', textContent: 'Edytuj', onclick: () => openJob(j.id) })));
 }
 async function loadJobs() {
   ({ jobs, today, tax } = await api('admin/jobs'));
@@ -46,8 +48,8 @@ async function loadJobs() {
   const open = done.filter(j => !j.paid_at), closed = done.filter(j => j.paid_at);
   const group = (title, list) => (list.length ? [el('h2', { textContent: `${title} (${list.length})` }), ...list.map(jobCard)] : []);
   $('job-list').replaceChildren(
-    ...(jobs.length ? [] : [el('p', { className: 'empty', textContent: 'Nie ma jeszcze zleceń. Utwórz je z potwierdzonej rezerwacji albo przyciskiem powyżej.' })]),
-    ...group('Zaplanowane', planned), ...group('Zrobione, czekają na rachunek lub zapłatę', open),
+    ...(jobs.length ? [] : [el('p', { className: 'empty', textContent: 'Nie ma jeszcze zleceń. Utwórz je z potwierdzonej rezerwacji albo przyciskiem „Nowe zlecenie”.' })]),
+    ...group('Zrobione, czekają na rachunek lub zapłatę', open), ...group('Zaplanowane', planned),
     ...(closed.length ? [el('details', {}, el('summary', { textContent: `Zakończone (${closed.length})` }), ...closed.map(jobCard))] : []));
 }
 
@@ -57,7 +59,7 @@ function itemRow(item = { text: '', qty: 1, price: 0 }) {
     field('Usługa', { className: 'item-text', value: item.text, maxLength: 200, required: true }),
     field('Ilość', { className: 'item-qty', type: 'number', min: 1, max: 999, value: item.qty, required: true, inputMode: 'numeric' }),
     field('Cena €', { className: 'item-price', value: item.price ? (item.price / 100).toFixed(2).replace('.', ',').replace(',00', '') : '', inputMode: 'decimal', placeholder: '0' }),
-    el('button', { type: 'button', className: 'danger', textContent: 'Usuń', onclick: () => { row.remove(); showTotal(); showReward(); } }));
+    el('button', { type: 'button', className: 'quiet', textContent: 'Usuń', onclick: () => { row.remove(); showTotal(); showReward(); } }));
   row.querySelector('input').setAttribute('list', 'services');
   return row;
 }
@@ -130,7 +132,7 @@ $('job-dialog').firstElementChild.onsubmit = e => {
     const body = { client_id: $('job-client').value, date: $('job-date').value, days: Number($('job-days').value), share: $('job-half').checked ? 0.5 : 1, time: $('job-time').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
     await api('admin/jobs' + (editedJob ? '/' + editedJob.id : ''), editedJob ? 'PUT' : 'POST', body);
     $('job-dialog').close();
-    await ($('job').hidden ? loadJobs : loadDetail)();
+    await reloadView();
     say('Zlecenie zapisane.');
   }, $('job-msg'));
 };
@@ -147,16 +149,15 @@ function showClients() {
   const list = clients.filter(c => !q || [c.name, c.company, c.phone, c.email, c.city].join(' ').toLowerCase().includes(q));
   $('client-search').hidden = clients.length < 2;
   $('client-list').replaceChildren(...(list.length ? list.map(c => el('article', {},
-    el('header', {}, el('h3', { textContent: clientName(c) }), el('span', { className: 'meta', textContent: c.jobs ? `zlecenia: ${c.jobs}` : '' })),
+    el('header', {}, el('h3', { textContent: clientName(c) }), el('span', { className: 'meta', textContent: c.jobs ? `Zlecenia: ${c.jobs}` : '' })),
     c.company && c.name ? el('p', { textContent: c.name }) : null,
     el('p', { textContent: [c.street, c.city].filter(Boolean).join(', ') || 'Brak adresu' }),
     el('p', { className: 'meta', textContent: [c.phone, c.email, c.last_date ? 'ostatnio ' + day(c.last_date) : ''].filter(Boolean).join(' · ') }),
-    c.paid ? el('p', { className: rewardsLeft(c) > 0 ? 'state due' : 'meta', textContent: rewardsLeft(c) > 0 ? 'Stały klient: ma prawo do 20% rabatu' : `Karta stałego klienta: ${c.paid % STAMPS} z ${STAMPS}` }) : null,
+    rewardsLeft(c) > 0 ? el('p', {}, badge(['Ma prawo do 20% rabatu', 'good'])) : c.paid ? el('p', { className: 'meta', textContent: `Karta stałego klienta: ${c.paid % STAMPS} z ${STAMPS}` }) : null,
     c.note ? el('p', { className: 'note', textContent: c.note }) : null,
     el('div', { className: 'actions' },
-      el('button', { className: 'secondary', textContent: 'Edytuj', onclick: () => openClient(c) }),
-      c.phone ? el('a', { className: 'secondary', textContent: 'WhatsApp', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + waNumber(c.phone) }) : null,
-      c.phone ? el('a', { className: 'secondary', textContent: 'Zadzwoń', href: 'tel:' + c.phone.replace(/[^\d+]/g, '') }) : null)))
+      c.phone ? waLink(c.phone) : null, c.phone ? callLink(c.phone) : null,
+      el('button', { className: 'quiet', textContent: 'Edytuj', onclick: () => openClient(c) }))))
     : [el('p', { className: 'empty', textContent: q ? 'Nikogo nie znaleziono.' : 'Nie ma jeszcze klientów. Klient z rezerwacji zapisze się sam, gdy utworzysz z niej zlecenie.' })]));
 }
 async function loadClients() {
@@ -201,8 +202,8 @@ async function loadInvoices() {
   $('invoice-sum').textContent = !invoices.length ? 'Nie ma jeszcze rachunków. Wystawisz je w zakładce Zlecenia.' :
     due.length ? `Czeka na zapłatę: ${euro(due.reduce((n, i) => n + i.total, 0))} (${due.length})` : 'Wszystkie rachunki są zapłacone.';
   $('invoice-list').replaceChildren(...invoices.map(i => el('li', {}, el('a', { href: '/panel/rechnung.html?id=' + i.id },
-    el('span', {}, el('strong', { textContent: i.number }), ` ${i.client}`, el('br'), el('span', { className: 'meta', textContent: day(i.date) + ' · ' + (i.kind === 'storno' ? 'storno' : i.cancelled_by ? 'anulowany' : i.paid_at ? 'zapłacony' : 'czeka na zapłatę') })),
-    el('span', { className: 'price', textContent: euro(i.total) })))));
+    el('span', {}, i.client, el('small', { textContent: i.number + ' · ' + day(i.date) })),
+    el('span', { className: 'end' }, el('span', { className: 'price', textContent: euro(i.total) }), badge(i.kind === 'storno' ? ['Storno', 'off'] : i.cancelled_by ? ['Anulowany', 'off'] : i.paid_at ? ['Zapłacony', 'good'] : ['Czeka na zapłatę', 'wait']))))));
 }
 async function loadInvoiceSettings() {
   const s = await api('admin/invoice-settings');
@@ -217,9 +218,7 @@ $('invoice-form').onsubmit = e => {
   run(e.submitter, async () => {
     await api('admin/invoice-settings', 'PUT', { taxNumber: $('inv-tax').value, iban: $('inv-iban').value, bankName: $('inv-bank').value, payDays: Number($('inv-days').value), firstNumber: Number($('inv-first').value) });
     say('Zapisane.');
-    scrollTo(0, 0);
   });
 };
 
 Object.assign(loaders, { jobs: loadJobs, clients: loadClients, invoices: loadInvoices, more: async () => {} });
-document.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => openTab(b.dataset.open); });
