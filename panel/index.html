@@ -204,7 +204,12 @@
 <button id="weigh-scan" type="button" class="primary">Skanuj znacznik</button><p id="weigh-scan-text" class="meta" role="status"></p></div>
 <label for="weigh-search" class="sr">Szukaj butelki</label><input id="weigh-search" type="search" placeholder="Szukaj butelki" hidden>
 <div id="container-list"></div>
+<div id="box-recent"><h2>Ostatnie ważenia</h2><ul id="box-list" class="plain"></ul></div>
 <p class="hint">Zważ każdą używaną butelkę raz, po skończonej pracy. Zanim dolejesz, zapisz zużycie, a po dolaniu zważ ją jeszcze raz.</p></div>
+<div class="panel"><h2>Waga na półce</h2>
+<p id="box-text"></p><p id="box-last" class="meta" role="status"></p>
+<div id="box-secret-row" hidden><p>Kod do wpisania w wadze. Zobaczysz go tylko teraz:</p><p id="box-secret" class="lead"></p></div>
+<div class="actions top-actions"><button id="box-assign" type="button" class="primary" hidden>Przypisz znacznik do butelki</button><button id="box-code" type="button" class="secondary">Połącz wagę</button><button id="box-off" type="button" class="quiet" hidden>Odłącz wagę</button></div></div>
 </section>
 <section id="stock" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Magazyn</h1><button id="stock-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj</button></header>
@@ -364,6 +369,7 @@
 <label>Ile waży pusta, z zakrętką i znacznikiem (g)<input id="container-tare" inputmode="decimal"></label>
 <p id="container-tare-hint" class="hint">Jeśli nie wiesz, zostaw puste. Zużycie i tak się policzy, ale nie zobaczysz, ile zostało w środku.</p>
 <label>Ile waży teraz (g)<input id="container-weight" inputmode="decimal" required></label>
+<label class="check"><input id="container-fine" type="checkbox">Ważę na małym blacie (powłoki i małe fiolki)</label>
 <label>Gęstość koncentratu (g na 1 ml)<input id="container-density" inputmode="decimal" required></label>
 <p class="hint">Znajdziesz ją w karcie charakterystyki. Bez niej zostaw 1.</p>
 <label>Znacznik NFC<input id="container-tag" readonly placeholder="Nie przypisany"></label>

@@ -1,6 +1,6 @@
 'use strict';
 /* Bottles on the scale: scan the tag, type what the scale shows, and the consumption goes to the job. Uses the helpers of finance.js and supplies.js. */
-let containers = [], weighJob = '', weighed = null, editedContainer = null;
+let containers = [], weighJob = '', weighed = null, editedContainer = null, scaleBox = null, recentWeighings = [];
 const grams = n => showAmount(Math.round(n * 10) / 10) + ' g';
 const typed = n => showAmount(n).replace(/\s/g, '');
 const round2 = n => Math.round(n * 100) / 100;
@@ -69,13 +69,13 @@ function showContainers() {
   $('container-list').replaceChildren(...(list.length ? [...group('Butelki', list.filter(c => c.kind === 'bottle')), ...group('Kanistry', list.filter(c => c.kind === 'canister'))] : [el('p', { className: 'empty', textContent: 'Nie ma takiej butelki.' })]));
 }
 // The job of today is chosen by its date, otherwise one that ended yesterday. A choice made by hand counts until the next day.
-let jobChosen = '';
+let jobChosen = false;
 const jobByDate = begun => {
   const on = date => begun.filter(j => j.date <= date && lastDay(j.date, j.days) >= date), now = on(today), list = now.length ? now : on(lastDay(today, 0));
   return { job: list.find(j => j.status === 'planned') || list[0], several: list.length > 1 };
 };
 function showWeighJobs() {
-  const begun = jobs.filter(j => j.date <= today).slice(0, 30), auto = jobByDate(begun), byHand = jobChosen === today && (!weighJob || jobs.some(j => j.id === weighJob));
+  const begun = jobs.filter(j => j.date <= today).slice(0, 30), auto = jobByDate(begun), byHand = jobChosen && (!weighJob || jobs.some(j => j.id === weighJob));
   if (!byHand) weighJob = auto.job?.id || '';
   const chosen = jobs.find(j => j.id === weighJob), list = chosen && !begun.includes(chosen) ? [chosen, ...begun] : begun;
   $('weigh-job').replaceChildren(...list.map(j => el('option', { value: j.id, textContent: `${j.car}${j.plate ? ` (${j.plate})` : ''}, ${day(j.date)}`, selected: j.id === weighJob })), el('option', { value: '', textContent: 'Bez zlecenia, tylko odejmij z magazynu', selected: !weighJob }));
@@ -83,15 +83,61 @@ function showWeighJobs() {
 }
 async function loadScales() {
   const [c, s] = await Promise.all([api('admin/containers'), api('admin/stock'), loadJobs()]);
-  ({ containers } = c);
+  ({ containers, box: scaleBox, recent: recentWeighings } = c);
+  jobChosen = c.chosen !== null;
+  if (jobChosen) weighJob = c.chosen;
   ({ stock } = s);
   showWeighJobs();
   showContainers();
+  showBox();
   showReading();
 }
-function openScales(jobId) { weighJob = jobId; jobChosen = today; return openTab('weigh'); }
-$('weigh-job').onchange = () => { weighJob = $('weigh-job').value; jobChosen = today; showWeighJobs(); };
+// The server keeps the choice, because the scale on the shelf uses it too
+const chooseJob = id => api('admin/scale/job', 'PUT', { job_id: id });
+async function openScales(jobId) { await chooseJob(jobId); return openTab('weigh'); }
+$('weigh-job').onchange = e => run(null, async () => {
+  try { await chooseJob(e.target.value); } finally { await loadScales(); }
+});
 $('weigh-search').oninput = showContainers;
+
+/* The scale on the shelf, which reads the tag and sends the weight by itself */
+const BOX_STATUS = {
+  unknown: 'Tego znacznika nie ma na żadnej butelce.', small: 'Ta butelka należy na mały blat. Zważ ją tam.', canister: 'To kanister. Jego stan popraw tutaj, z listy poniżej.', light: 'Pokazała mniej, niż waży pusta butelka. Zważ ją jeszcze raz.', same: 'Waga bez zmian, nic nie zapisano.'
+};
+const moment = at => new Date(at).toLocaleString('pl', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+function showBox() {
+  const last = scaleBox?.last, unknown = last?.status === 'unknown' && !containers.some(c => c.tag === last.tag);
+  $('box-text').textContent = !scaleBox ? 'Gdy złożysz wagę, połącz ją tutaj z aplikacją.' : scaleBox.seen ? `Połączona. Ostatnio odezwała się ${moment(scaleBox.seen)}.` : 'Czeka na pierwsze połączenie. Wpisz kod w ustawieniach wagi.';
+  $('box-last').textContent = last && BOX_STATUS[last.status] && (last.status !== 'unknown' || unknown) ? `Ostatnie ważenie, ${grams(last.grams)}: ${BOX_STATUS[last.status]}` : '';
+  $('box-assign').hidden = !unknown;
+  $('box-code').textContent = scaleBox ? 'Nowy kod' : 'Połącz wagę';
+  $('box-off').hidden = !scaleBox;
+  $('box-recent').hidden = !recentWeighings.length;
+  $('box-list').replaceChildren(...recentWeighings.map(w => el('li', {}, el('span', {}, w.name, el('small', { textContent: [moment(w.at), w.label, w.kind === 'use' ? w.car || 'bez zlecenia' : ''].filter(Boolean).join(' · ') })),
+    el('strong', { textContent: w.kind === 'refill' ? 'dolane' : w.kind === 'control' ? 'kontrola' : amountUnit(w.qty, w.unit) }))));
+}
+$('box-assign').onclick = () => openContainer(null, scaleBox.last.tag, scaleBox.last);
+$('box-code').onclick = e => run(e.target, async () => {
+  if (scaleBox && !confirm('Utworzyć nowy kod? Stary przestanie działać i trzeba będzie wpisać nowy w wadze.')) return;
+  const { code } = await api('admin/scale', 'POST', {});
+  await loadScales();
+  $('box-secret').textContent = code.match(/.{4}/g).join(' ');
+  $('box-secret-row').hidden = false;
+});
+$('box-off').onclick = e => run(e.target, async () => {
+  if (!confirm('Odłączyć wagę? Zapisane ważenia zostaną.')) return;
+  await api('admin/scale', 'DELETE');
+  $('box-secret-row').hidden = true;
+  await loadScales();
+});
+// While the list is open, a bottle put on the scale appears by itself
+setInterval(async () => {
+  if (currentView !== 'weigh' || document.hidden || !scaleBox || document.querySelector('dialog[open]')) return;
+  try {
+    const { box, recent } = await api('admin/containers');
+    if (JSON.stringify([box, recent]) !== JSON.stringify([scaleBox, recentWeighings]) && currentView === 'weigh' && !document.querySelector('dialog[open]')) await loadScales();
+  } catch { /* Tried again in a few seconds */ }
+}, 5000);
 
 /* Weighing */
 function openWeigh(c) {
@@ -151,7 +197,7 @@ function showKind() {
   $('container-tare').required = canister;
 }
 $('container-kind').onchange = showKind;
-function openContainer(c, tag = '') {
+function openContainer(c, tag = '', measured = null) {
   editedContainer = c || null;
   $('container-title').textContent = c ? 'Butelka' : 'Nowa butelka';
   say('', false, $('container-msg'));
@@ -160,7 +206,8 @@ function openContainer(c, tag = '') {
   $('container-label').value = c ? c.label : '';
   $('container-water').value = c ? typed(c.water) : '';
   $('container-tare').value = c?.tare ? typed(c.tare) : '';
-  $('container-weight').value = c ? typed(c.weight) : '';
+  $('container-weight').value = c ? typed(c.weight) : measured ? typed(measured.grams) : '';
+  $('container-fine').checked = c ? !!c.fine : measured?.scale === 'small';
   $('container-density').value = c ? typed(c.density) : '1';
   $('container-tag').value = c?.tag || tag;
   $('container-scan').hidden = !nfcReady;
@@ -175,7 +222,7 @@ $('container-dialog').firstElementChild.onsubmit = e => {
   run(e.submitter, async () => {
     const kind = $('container-kind').value, number = id => ($(id).value.trim() ? amountOf($(id).value) : 0);
     await api('admin/containers' + (editedContainer ? '/' + editedContainer.id : ''), editedContainer ? 'PUT' : 'POST', { stock_id: $('container-stock').value, kind, label: $('container-label').value, tag: $('container-tag').value,
-      water: kind === 'canister' ? 0 : amountOf($('container-water').value), tare: number('container-tare'), weight: amountOf($('container-weight').value), density: amountOf($('container-density').value) });
+      water: kind === 'canister' ? 0 : amountOf($('container-water').value), tare: number('container-tare'), weight: amountOf($('container-weight').value), density: amountOf($('container-density').value), fine: $('container-fine').checked });
     $('container-dialog').close();
     await loadScales();
     say('Butelka zapisana.');

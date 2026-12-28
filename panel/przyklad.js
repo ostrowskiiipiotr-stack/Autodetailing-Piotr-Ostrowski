@@ -45,7 +45,8 @@ function demoData() {
     settings: { taxNumber: '00/000/00000', iban: 'DE00 0000 0000 0000 0000 00', bankName: 'Musterbank', payDays: 14, firstNumber: 1 },
     stock: [{ ...product('s1', 'Shampoo Neutral', 'ml', 1000, 90, 100, 900, 'Sklep internetowy'), code: 'MS-1001' }, product('s2', 'Interior Cleaner', 'ml', 5000, 3700, 500, 3500), product('s3', 'Mikrofibry', 'Stk', 10, 24, 10, 1500), product('s4', 'Piana aktywna', 'ml', 5000, 1250, 500, 2450), product('s5', 'Płyn do szyb', 'ml', 1000, 40, 0, 600)],
     containers: [['w1', 's2', 'bottle', 'butelka 0,5 l z atomizerem', '04:a1:b2:01', 62, 10, 471], ['w2', 's1', 'bottle', 'butelka 1 l', '04:a1:b2:02', 85, 0, 175], ['w3', 's2', 'canister', '5 l', null, 210, 0, 3870]]
-      .map(([id, stock_id, kind, label, tag, tare, water, weight]) => ({ id, stock_id, kind, label, tag, tare, water, weight, density: 1, history: [] })),
+      .map(([id, stock_id, kind, label, tag, tare, water, weight]) => ({ id, stock_id, kind, label, tag, tare, water, weight, density: 1, fine: 0, history: [] })),
+    box: { seen: new Date().toISOString(), last: { tag: '04:a1:b2:09', grams: 34.6, scale: 'small', status: 'unknown', at: new Date().toISOString() } }, chosen: null,
     recipes: [['wash', 's1', 20], ['wash', 's4', 50], ['interior', 's2', 80], ['interior', 's5', 30]].map(([stage, stock_id, qty]) => ({ stage, stock_id, qty })),
     stages: [['wash', 'Außenpflege', 'Komplettaufbereitung', 'One-Step-Politur'], ['interior', 'Innenreinigung', 'Komplettaufbereitung'], ['polish', 'One-Step-Politur']].map(([key, ...services]) => ({ key, services })),
     costs: [{ id: 'k1', date: today, category: 'tools', text: 'Mustershop: Poliermaschine', amount: 19480, stock_id: null, stock_qty: null }, { id: 'k2', date: d(-1), category: 'car', text: 'Paliwo', amount: 6000, stock_id: null, stock_qty: null }],
@@ -161,9 +162,15 @@ function demoAnswer(s, path, method, body) {
     if (action === 'use') { const p = find(s.stock, id); p.qty = Math.max(0, p.qty + body.change); return {}; }
     return save(s.stock, id ? {} : { buy: null });
   }
+  if (area === 'scale') {
+    if (id === 'job') s.chosen = body.job_id;
+    else s.box = method === 'DELETE' ? null : { seen: null, last: null };
+    return { code: 'BEISPIELABCD2345' };
+  }
   if (area === 'containers') {
     const inside = (c, g) => Math.round(g / (c.density + c.water) * 100) / 100;
-    if (get) return { containers: s.containers.map(({ history, ...c }) => { const p = find(s.stock, c.stock_id), w = history.at(-1); return { ...c, name: p.name, unit: p.unit, price: p.price, pack: p.pack, stock_qty: p.qty, last: w ? { kind: w.kind, at: w.at, qty: w.qty, undo: w.after === c.weight } : null }; }) };
+    if (get) return { containers: s.containers.map(({ history, ...c }) => { const p = find(s.stock, c.stock_id), w = history.at(-1); return { ...c, name: p.name, unit: p.unit, price: p.price, pack: p.pack, stock_qty: p.qty, last: w ? { kind: w.kind, at: w.at, qty: w.qty, undo: w.after === c.weight } : null }; }), box: s.box, chosen: s.chosen,
+      recent: s.containers.flatMap(c => c.history.map(w => ({ ...w, name: find(s.stock, c.stock_id).name, unit: find(s.stock, c.stock_id).unit, label: c.label, car: w.job_id && find(s.jobs, w.job_id)?.car }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8) };
     if (!action) return save(s.containers, id ? {} : { history: [] });
     const c = find(s.containers, id), p = find(s.stock, c.stock_id);
     if (action === 'undo') {

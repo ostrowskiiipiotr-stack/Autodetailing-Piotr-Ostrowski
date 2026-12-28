@@ -1,6 +1,7 @@
 // Bottles on the scale. The app knows what a bottle weighed last time, so one weighing after a job gives the consumption.
+// The weight is typed in the panel, or sent by the scale box (folder "waga"), which signs in with its own code.
 import { addStock } from './finance.js';
-import { HttpError, json } from './util.js';
+import { HttpError, addDays, berlinDate, getSetting, json, putSetting, sha256 } from './util.js';
 
 const NOISE = 0.3, TOLERANCE = 2; // Grams: what the scale may show for the same bottle, and what is still not a refill
 const now = () => new Date().toISOString();
@@ -33,7 +34,7 @@ async function readContainers(env) {
 }
 
 async function saveContainer(env, id, body) {
-  const c = { stock_id: String(body.stock_id), kind: body.kind, label: text(body.label, 60), tag: text(body.tag, 60).toLowerCase() || null, tare: body.tare, water: body.kind === 'canister' ? 0 : body.water, density: body.density, weight: body.weight };
+  const c = { stock_id: String(body.stock_id), kind: body.kind, label: text(body.label, 60), tag: text(body.tag, 60).toLowerCase() || null, tare: body.tare, water: body.kind === 'canister' ? 0 : body.water, density: body.density, weight: body.weight, fine: body.fine === true ? 1 : 0 };
   if (!['bottle', 'canister'].includes(c.kind) || !between(c.tare, 0, 20000) || !between(c.water, 0, 1000) || !between(c.density, 0.5, 2) || !between(c.weight, 0.1, 20000) || (c.kind === 'canister' && !c.tare)) throw invalid();
   if (c.weight < c.tare - TOLERANCE) throw new HttpError(400, 'too_light');
   if (!(await env.DB.prepare("SELECT id FROM stock WHERE id = ? AND unit != 'Stk'").bind(c.stock_id).first())) throw invalid();
@@ -44,7 +45,7 @@ async function saveContainer(env, id, body) {
   return id;
 }
 
-async function weigh(env, id, body) {
+async function weigh(env, id, body, { key = crypto.randomUUID(), at = now(), noise = NOISE } = {}) {
   const c = await readContainer(env, id), { kind, weight } = body, jobId = kind === 'use' && body.job_id ? String(body.job_id) : null;
   if (!['use', 'refill', 'control'].includes(kind) || !between(weight, 0.1, 20000)) throw invalid();
   if (c.tare && weight < c.tare - TOLERANCE) throw new HttpError(409, 'too_light');
@@ -53,14 +54,14 @@ async function weigh(env, id, body) {
   let qty = 0, useId = null;
   if (kind === 'use') {
     if (weight > c.weight + TOLERANCE) throw new HttpError(409, 'heavier');
-    if (c.weight - weight > NOISE) qty = concentrate(c.weight - weight, c);
+    if (c.weight - weight > noise) qty = concentrate(c.weight - weight, c);
     if (qty && jobId) {
       useId = crypto.randomUUID();
       // The weighed quantity replaces the one that the app only estimated
       steps.push(
         env.DB.prepare("UPDATE stock SET qty = ROUND(qty + (SELECT COALESCE(SUM(qty), 0) FROM job_use WHERE job_id = ?1 AND stock_id = ?2 AND source = 'usual'), 3) WHERE id = ?2").bind(jobId, c.stock_id),
         env.DB.prepare("DELETE FROM job_use WHERE job_id = ? AND stock_id = ? AND source = 'usual'").bind(jobId, c.stock_id),
-        env.DB.prepare("INSERT INTO job_use (id, created_at, job_id, stock_id, name, unit, qty, cost, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'weighed')").bind(useId, now(), jobId, c.stock_id, c.name, c.unit, qty, Math.round(qty * c.price)));
+        env.DB.prepare("INSERT INTO job_use (id, created_at, job_id, stock_id, name, unit, qty, cost, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'weighed')").bind(useId, at, jobId, c.stock_id, c.name, c.unit, qty, Math.round(qty * c.price)));
     }
     if (qty) steps.push(addStock(env, c.stock_id, -qty));
   } else if (kind === 'refill') {
@@ -74,7 +75,7 @@ async function weigh(env, id, body) {
     steps.push(addStock(env, c.stock_id, qty));
   }
   await env.DB.batch([...steps,
-    env.DB.prepare('INSERT INTO weighings (id, created_at, container_id, kind, job_id, use_id, before, after, qty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), now(), id, kind, jobId, useId, c.weight, weight, qty),
+    env.DB.prepare('INSERT INTO weighings (id, created_at, container_id, kind, job_id, use_id, before, after, qty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(key, at, id, kind, jobId, useId, c.weight, weight, qty),
     env.DB.prepare('UPDATE containers SET weight = ?, updated_at = ? WHERE id = ?').bind(weight, now(), id)]);
   return { qty, unit: c.unit, cost: kind === 'use' ? Math.round(qty * c.price) : 0 };
 }
@@ -93,9 +94,66 @@ async function undo(env, id) {
   await env.DB.batch([...steps, env.DB.prepare('UPDATE containers SET weight = ?, updated_at = ? WHERE id = ?').bind(w.before, now(), id), env.DB.prepare('DELETE FROM weighings WHERE id = ?').bind(w.id)]);
 }
 
+/* The job of a day: the one chosen by hand in the panel, otherwise by its date, otherwise one that ended the day before */
+async function jobOf(env, date) {
+  const chosen = await getSetting(env, 'weigh_job', null);
+  if (chosen?.date === date && (!chosen.job_id || await env.DB.prepare('SELECT id FROM jobs WHERE id = ?').bind(chosen.job_id).first())) return chosen.job_id || null;
+  const { results } = await env.DB.prepare('SELECT id, date, days, status FROM jobs WHERE date <= ? ORDER BY date DESC, created_at DESC LIMIT 30').bind(date).all();
+  const on = d => results.filter(j => j.date <= d && addDays(j.date, j.days - 1) >= d), now = on(date), list = now.length ? now : on(addDays(date, -1));
+  return (list.find(j => j.status === 'planned') || list[0])?.id || null;
+}
+
+/* The scale box */
+// What each plate may show for the same bottle, and what counts as filled up, in grams
+const PLATES = { big: { noise: 2, refill: 6 }, small: { noise: 0.3, refill: 1 } };
+const readBox = env => getSetting(env, 'scale_box', null);
+
+async function measure(env, body) {
+  const { id, scale } = body, tag = text(body.tag, 60).toLowerCase(), grams = Math.round(body.grams * 10) / 10, plate = PLATES[scale];
+  if (!/^[\da-f-]{36}$/.test(id) || !/^([\da-f]{2}:){3,9}[\da-f]{2}$/.test(tag) || !plate || !between(grams, 0.1, 20000) || !between(body.age ?? 0, 0, 7 * 86400)) throw invalid();
+  // Sent again because the answer got lost
+  if (await env.DB.prepare('SELECT id FROM weighings WHERE id = ?').bind(id).first()) return { status: 'done' };
+  const at = new Date(Date.now() - (body.age || 0) * 1000), c = await env.DB.prepare(SELECT + ' WHERE c.tag = ?').bind(tag).first();
+  const finish = status => ({ status, last: { tag, grams, scale, status, at: at.toISOString() } });
+  if (!c) return finish('unknown');
+  if (c.fine && scale === 'big') return finish('small');
+  if (c.kind === 'canister') return finish('canister');
+  if (c.tare && grams < c.tare - TOLERANCE) return finish('light');
+  const change = grams - c.weight;
+  // Small differences are left to add up, so that no consumption gets lost between two weighings
+  if (change >= -plate.noise && change <= plate.refill) return finish('same');
+  const kind = change > 0 ? 'refill' : 'use', date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(at);
+  await weigh(env, c.id, { kind, weight: grams, job_id: kind === 'use' ? await jobOf(env, date) : null }, { key: id, at: at.toISOString(), noise: plate.noise });
+  return finish(kind);
+}
+export async function scaleBox(request, env, body) {
+  const box = await readBox(env), code = /^Bearer ([A-Z2-9]{16})$/.exec(request.headers.get('authorization') || '')?.[1];
+  if (!box?.hash || !code || await sha256(code) !== box.hash) {
+    const { success } = await env.LOGIN_LIMIT.limit({ key: 'scale ' + (request.headers.get('cf-connecting-ip') || 'local') });
+    throw new HttpError(success ? 401 : 429, success ? 'signed_out' : 'too_many');
+  }
+  const { status, last } = body.hello ? { status: 'hello' } : await measure(env, body);
+  await putSetting(env, 'scale_box', { ...box, seen: now(), last: last || box.last });
+  return json({ status });
+}
+async function newCode(env) {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.getRandomValues(new Uint8Array(16))].map(n => letters[n % 32]).join('');
+  await putSetting(env, 'scale_box', { hash: await sha256(code), seen: null, last: null });
+  return code;
+}
+const readRecent = async env => (await env.DB.prepare(`SELECT w.kind, w.created_at AS at, w.qty, s.name, s.unit, c.label, j.car FROM weighings w JOIN containers c ON c.id = w.container_id JOIN stock s ON s.id = c.stock_id
+  LEFT JOIN jobs j ON j.id = w.job_id ORDER BY w.created_at DESC LIMIT 8`).all()).results;
+
 export async function scalesRoute(path, method, env, body) {
-  const [, id, action] = path.split('/');
-  if (!id && method === 'GET') return json({ containers: await readContainers(env) });
+  const [area, id, action] = path.split('/');
+  if (area === 'scale' && !id && method === 'POST') return json({ code: await newCode(env) }, 201);
+  if (area === 'scale' && !id && method === 'DELETE') { await env.DB.prepare("DELETE FROM settings WHERE key = 'scale_box'").run(); return json({ ok: true }); }
+  if (area === 'scale' && id === 'job' && method === 'PUT') { await putSetting(env, 'weigh_job', { date: berlinDate(), job_id: text(body.job_id, 36) }); return json({ ok: true }); }
+  if (area !== 'containers') throw new HttpError(404, 'not_found');
+  if (!id && method === 'GET') {
+    const [containers, recent, box, chosen] = await Promise.all([readContainers(env), readRecent(env), readBox(env), getSetting(env, 'weigh_job', null)]);
+    return json({ containers, recent, box: box && { seen: box.seen, last: box.last }, chosen: chosen?.date === berlinDate() ? chosen.job_id : null });
+  }
   if (!id && method === 'POST') return json({ id: await saveContainer(env, null, body) }, 201);
   if (id && !action && method === 'PUT') { await readContainer(env, id); return json({ id: await saveContainer(env, id, body) }); }
   if (id && !action && method === 'DELETE') { await env.DB.prepare('DELETE FROM containers WHERE id = ?').bind(id).run(); return json({ ok: true }); }

@@ -6,7 +6,7 @@ import { jobsRoute } from './jobs.js';
 import { mailRoute, receiveMail } from './mail.js';
 import { purchasesRoute } from './purchases.js';
 import { isPushEndpoint, notifyOwner, readNotice, retryNotice, vapidPublicKey } from './push.js';
-import { scalesRoute } from './scales.js';
+import { scaleBox, scalesRoute } from './scales.js';
 import { suppliesRoute } from './supplies.js';
 import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
@@ -92,7 +92,7 @@ async function adminRoute(path, request, env, body) {
   if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
   if (/^(files|file|tools|purchases)(\/|$)/.test(path)) return purchasesRoute(path, method, env, body);
   if (/^(recipes|order)(\/|$)/.test(path)) return suppliesRoute(path, method, env, body);
-  if (/^containers(\/|$)/.test(path)) return scalesRoute(path, method, env, body);
+  if (/^(containers|scale)(\/|$)/.test(path)) return scalesRoute(path, method, env, body);
   if (path === 'order-mail') return mailRoute(method, env);
   if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');
@@ -102,7 +102,8 @@ async function api(request, env, ctx) {
   const url = new URL(request.url), path = url.pathname.slice(5);
   let body = {};
   if (request.method !== 'GET') {
-    if (request.headers.get('origin') !== url.origin) throw new HttpError(403, 'origin');
+    // The scale box is no browser. It has no cookie that a foreign page could use.
+    if (path !== 'scale' && request.headers.get('origin') !== url.origin) throw new HttpError(403, 'origin');
     if (Number(request.headers.get('content-length')) > (path === 'admin/files' ? 1990000 : path === 'admin/photos' ? 1500000 : path.startsWith('admin/protocol/') ? 90000 : 20000)) throw new HttpError(413, 'too_large');
     body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') throw new HttpError(400, 'invalid');
@@ -112,6 +113,7 @@ async function api(request, env, ctx) {
     return json({ services, afternoon, fridayFrom });
   }
   if (path === 'bookings' && request.method === 'POST') return createBooking(request, env, ctx, body);
+  if (path === 'scale' && request.method === 'POST') return scaleBox(request, env, body);
   if (path === 'visit' && request.method === 'POST') return countVisit(request, env, body);
   if (path === 'auth/session' && request.method === 'GET') return json({ signedIn: !!(await session(request, env)) });
   if (path.startsWith('auth/') && request.method === 'POST') return authRoute(path.slice(5), request, env, body);
