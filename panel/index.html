@@ -39,6 +39,7 @@
 <button data-tab="tools" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg><span>Narzędzia</span></button>
 <button data-tab="stats" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Statystyki strony</span></button>
 <button data-tab="settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Ustawienia</span></button>
+<button id="demo-side" class="wide"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Zobacz przykłady</span></button>
 <button data-tab="more" class="narrow"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg><span>Więcej</span></button>
 </nav>
 <main>
@@ -161,6 +162,7 @@
 <li><button data-open="stats"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Statystyki strony<small>Ile osób ogląda Twoją stronę</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
 <li><button data-open="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Ustawienia<small>Powiadomienia, dane do rachunku, logowanie</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li>
 </ul>
+<ul id="demo-menu" class="menu"><li><button id="demo-on"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Zobacz przykłady<small>Każda funkcja na wymyślonych danych</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></li></ul>
 </section>
 <section id="invoices" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Rachunki dla klientów</h1></header>
@@ -231,7 +233,7 @@
 <section id="settings" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Ustawienia</h1></header>
 <div class="grid">
-<div class="panel"><h2>Powiadomienia</h2>
+<div class="panel real"><h2>Powiadomienia</h2>
 <p id="push-text"></p>
 <div class="actions"><button id="push-btn" class="primary"></button><button id="push-test" class="secondary" hidden>Wyślij próbne</button></div></div>
 <div class="panel"><h2>Aplikacja</h2>
@@ -250,7 +252,7 @@
 </form></div>
 <div class="panel"><h2>Miejsce na zdjęcia</h2>
 <p id="storage-text"></p></div>
-<div class="panel"><h2>Logowanie</h2>
+<div class="panel real"><h2>Logowanie</h2>
 <p>Dodaj drugi telefon lub komputer. Zrób to na urządzeniu, na którym jesteś zalogowany.</p>
 <div class="actions"><button id="add-key" class="secondary">Dodaj klucz logowania</button><button id="logout" class="quiet">Wyloguj</button></div></div>
 </div>
@@ -365,6 +367,7 @@
 <div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button></div>
 </form></dialog>
 <datalist id="services"><option>Innenreinigung<option>Außenpflege<option>Komplettaufbereitung<option>Keramikversiegelung<option>Keramikversiegelung mit One-Step-Politur<option>One-Step-Politur<option>Motorraumreinigung<option>Tierhaarentfernung<option>Zweistufige Politur<option>Mehrstufige Politur<option>Lederpflege<option>Ozonbehandlung<option>Anfahrt</datalist>
+<script src="/panel/przyklad.js"></script>
 <script src="/panel/panel.js"></script>
 <script src="/panel/jobs.js"></script>
 <script src="/panel/finance.js"></script>

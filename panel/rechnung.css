@@ -20,9 +20,11 @@ tbody td:nth-child(n+3), #total { white-space: nowrap; }
 tfoot th, tfoot td { padding-top: 12px; border-bottom: 2px solid #1a1a1a; font-size: 16px; font-weight: 600; }
 tfoot th:first-child { text-align: right; }
 #foot { margin-top: 48px; padding-top: 12px; border-top: 1px solid #c4bfb7; color: #5c5650; font-size: 12px; }
+.demo #sheet { position: relative; overflow: clip; }
+.demo #sheet::after { content: 'MUSTER'; position: absolute; inset: 0; display: grid; place-items: center; color: rgb(141 35 24 / .16); font-size: clamp(64px, 18vw, 150px); font-weight: 600; transform: rotate(-30deg); pointer-events: none; }
 @page { size: A4; margin: 18mm; }
 @media print {
-  .bar { display: none; }
+  .bar, .demo-bar { display: none; }
   body { background: #fff; padding: 0; }
   #sheet { max-width: none; padding: 0; }
   tr, #payment { break-inside: avoid; }

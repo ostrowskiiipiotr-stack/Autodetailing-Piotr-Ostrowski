@@ -33,7 +33,7 @@ async function api(path, method = 'GET', body) {
     no_tax_number: 'Wpisz najpierw Steuernummer: Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
     no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
     bad_ical: 'To nie jest tajny adres iCal. Powinien zaczynać się od https://calendar.google.com/calendar/ical/ i kończyć na basic.ics.', ical_failed: 'Google nie odpowiedział pod tym adresem. Sprawdź, czy skopiowałeś go w całości.',
-    signed: 'Ta część jest już podpisana i nie da się jej zmienić.', files_full: 'Nie można dodać pliku. Limit to 20 plików na jeden wpis.', too_large: 'Ten plik jest za duży.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
+    signed: 'Ta część jest już podpisana i nie da się jej zmienić.', example: 'W przykładach to nie działa. Wypróbuj to na prawdziwym wpisie.', files_full: 'Nie można dodać pliku. Limit to 20 plików na jeden wpis.', too_large: 'Ten plik jest za duży.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
     has_jobs: 'Ten klient ma zlecenia, dlatego nie można go usunąć.', has_invoice: 'Do tego zlecenia jest rachunek, dlatego nie można go usunąć.', too_many: 'Za dużo prób. Odczekaj minutę.'
   }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');
 }
@@ -327,6 +327,7 @@ function showPart(id) {
   }
 }
 document.querySelectorAll('[data-show]').forEach(b => { b.onclick = () => showPart(b.dataset.show); });
+$('demo-on').onclick = $('demo-side').onclick = () => setDemo(true);
 async function showApp() {
   $('login').hidden = true;
   $('app').hidden = false;
@@ -341,6 +342,7 @@ if (pushReady) {
   navigator.serviceWorker.addEventListener('message', e => { 
     if (e.data === 'is-app') e.ports[0].postMessage(installed());
     // A tapped notification, while the app is already open. Something half written stays on the screen.
+    else if (e.data.open && inDemo) setDemo(false);
     else if (e.data.open && !$('app').hidden && !document.querySelector('dialog[open]')) { history.pushState(null, '', e.data.open); openAddress(); }
   });
   navigator.serviceWorker.startMessages();

@@ -1,0 +1,203 @@
+'use strict';
+/* Example mode: the panel with one invented example of every function. It answers all requests of the page itself,
+   so the real data is neither shown nor changed. Loaded before the other scripts, and without effect until switched on. */
+const DEMO = 'demo', DEMO_DATA = 'demo-data';
+const inDemo = (() => { try { return sessionStorage.getItem(DEMO) === '1'; } catch { return false; } })();
+function setDemo(on) {
+  sessionStorage.removeItem(DEMO_DATA);
+  if (on) sessionStorage.setItem(DEMO, '1'); else sessionStorage.removeItem(DEMO);
+  location.replace('/panel/?' + Date.now()); // A new address, so that the page really loads again
+}
+
+function demoData() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+  const move = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const d = n => move(today, n), weekday = new Date(today + 'T12:00:00Z').getUTCDay(), saturday = n => d((6 - weekday + 7) % 7 + 7 * n);
+  const item = (text, price, qty = 1) => ({ text, price: price * 100, qty });
+  const job = (id, client_id, date, car, plate, items, more) => ({ id, client_id, booking_id: null, status: 'planned', date, days: 1, share: 1, time: '', car, plate, items, note: '', hours: 0, hall: 5000, other: 0, warranty: null, use: [], photos: [], protocol: { arrival: {}, arrival_at: null, handover: {}, handover_at: null }, ...more });
+  const client = (id, name, company, street, city, phone, email, note, paid) => ({ id, name, company, street, city, phone, email, note, paid, rewards: 0 });
+  const signs = { customer: 'M60 120L85 60L110 130L135 70L160 125L190 95L220 120L260 85L300 118L350 100', provider: 'M50 130L70 50L120 60L110 95L75 98M130 120L150 90L170 122L200 85L215 125L260 70L262 128L330 105' };
+  const golf = { car: 'VW Golf R', plate: 'HH-XX 100', date: d(-9), items: [item('Komplettaufbereitung', 359)], name: 'Max Mustermann', company: '', phone: '0176 04069001' };
+  const picture = name => '../../../' + name; // Leads from the address of a stored photo to a picture of the website
+  const booking = (id, status, date, service, days, car, name, more) => ({ id, status, date, days, share: 1, daytime: '', lang: 'de', service, size: 1, cond: 1, price_low: 299, price_high: 299, car, note: '', name, phone: '0176 04069004', email: 'kunde@example.com', job_id: null, ...more });
+  const invoice = (id, n, kind, job_id, date, clientId, car, items, more) => ({ id, number: today.slice(0, 4) + '-00' + n, kind, job_id, date, clientId, car, items, cancelled_by: null, paid_at: null, paid_how: null, ...more });
+  const product = (id, name, unit, qty, min_qty, price, note = '') => ({ id, name, unit, qty, min_qty, price, note, remind: 1 });
+  return {
+    today, tax: 30,
+    clients: [client('c1', 'Max Mustermann', '', 'Musterweg 1', '20095 Hamburg', '0176 04069001', 'max@example.com', 'Woli kontakt po 17:00', 5), client('c2', 'Anna Beispiel', 'Beispiel GmbH', 'Probeallee 12', '22885 Barsbüttel', '0176 04069002', 'anna@example.com', '', 1), client('c3', 'Jan Przykładowy', '', '', '', '0176 04069003', '', '', 0)],
+    bookings: [
+      booking('b1', 'new', saturday(3), 'onestep', 2, 'Tesla Model 3', 'Lena Muster', { price_low: 349, price_high: 349, note: 'Kratzer an der Fahrertür' }),
+      booking('b2', 'confirmed', saturday(2), 'interior', 1, 'Ford Transit', 'Ola Przykład', { lang: 'pl', size: 2, cond: 2, price_low: 279, price_high: 328 }),
+      booking('b3', 'cancelled', saturday(1), 'full', 2, 'Kia Ceed', 'Sam Sample', { lang: 'en' })],
+    jobs: [
+      job('j1', 'c1', saturday(1), 'BMW X5', 'HH-XX 200', [item('Komplettaufbereitung', 429), item('Tierhaarentfernung', 49)], { days: 2, time: '09:00', note: 'Klucz odbiera żona klienta' }),
+      job('j2', 'c3', d(-2), 'Audi A4', 'OD-XX 300', [item('Innenreinigung', 239)], { status: 'done', hours: 10, use: [{ id: 'u1', stock_id: 's2', name: 'Interior Cleaner', unit: 'L', qty: 0.3, cost: 210 }] }),
+      job('j3', 'c2', d(-5), 'Mercedes Vito', 'OD-XX 400', [item('Außenpflege', 199)], { status: 'done', hours: 5 }),
+      job('j4', 'c1', golf.date, golf.car, golf.plate, golf.items, { status: 'done', hours: 15, other: 1500, days: 2, use: [{ id: 'u2', stock_id: 's1', name: 'Shampoo Neutral', unit: 'L', qty: 0.1, cost: 90 }],
+        photos: [{ id: picture('photos/rear-before.webp'), part: 'arrival' }, { id: picture('photos/clean.webp'), part: 'handover' }],
+        protocol: { arrival: { km: '48500', none: false, damage: 'Kleiner Kratzer an der Stoßstange hinten rechts', about: golf, ...signs }, arrival_at: d(-9) + 'T08:05:00Z', handover: { checked: true, happy: true, note: '', about: golf, ...signs }, handover_at: d(-8) + 'T15:30:00Z' },
+        warranty: { product: 'Beispiel-Keramik', layers: '2', date: d(-8), months: 24, km: '48500', care: d(357) } })],
+    invoices: [
+      invoice('i4', 4, 'invoice', 'j3', d(-4), 'c2', 'Mercedes Vito', [item('Außenpflege', 199)]),
+      invoice('i3', 3, 'storno', 'j3', d(-5), 'c2', 'Mercedes Vito', [item('Außenpflege', -169)], { cancels: 'i2' }),
+      invoice('i2', 2, 'invoice', 'j3', d(-5), 'c2', 'Mercedes Vito', [item('Außenpflege', 169)], { cancelled_by: 'i3' }),
+      invoice('i1', 1, 'invoice', 'j4', d(-8), 'c1', golf.car, golf.items, { paid_at: today, paid_how: 'cash' })],
+    settings: { taxNumber: '00/000/00000', iban: 'DE00 0000 0000 0000 0000 00', bankName: 'Musterbank', payDays: 14, firstNumber: 1 },
+    stock: [product('s1', 'Shampoo Neutral', 'L', 0.5, 1, 900, 'Sklep internetowy'), product('s2', 'Interior Cleaner', 'L', 3.7, 1, 700), product('s3', 'Mikrofibry', 'Stk', 24, 10, 150)],
+    costs: [{ id: 'k1', date: today, category: 'tools', text: 'Mustershop: Poliermaschine', amount: 19480, stock_id: null, stock_qty: null }, { id: 'k2', date: d(-1), category: 'car', text: 'Paliwo', amount: 6000, stock_id: null, stock_qty: null }],
+    purchases: [
+      { id: 'p1', kind: 'receipt', date: today, shop: 'Mustershop', text: 'Poliermaschine', number: '1042', amount: 19480, delivered: 0, note: '', cost_id: 'k1' },
+      { id: 'p2', kind: 'order', date: d(-1), shop: 'Beispiel-Versand', text: 'Pady polerskie, 6 sztuk', number: 'B-20418', amount: 5490, delivered: 0, note: '', cost_id: null },
+      { id: 'p3', kind: 'other', date: d(-30), shop: 'Muster Versicherung', text: 'Ubezpieczenie działalności', number: 'V-77', amount: 0, delivered: 0, note: 'Odnowić za rok', cost_id: null }],
+    tools: [
+      { id: 't1', name: 'Polerka', brand: 'Muster Pro 15', serial: 'MP15-004217', date: today, price: 19480, shop: 'Mustershop', warranty: d(730), status: 'used', note: '', purchase_id: 'p1' },
+      { id: 't2', name: 'Odkurzacz', brand: 'Beispiel WD 5', serial: 'WD5-881', date: d(-200), price: 14900, shop: 'Baumarkt', warranty: d(530), status: 'repair', note: 'Nie włącza się, oddany do serwisu', purchase_id: null }],
+    files: [['purchases', 'p1', 'panel/beispiel/beleg.webp'], ['tools', 't1', 'panel/beispiel/typenschild.webp'], ['stock', 's1', 'panel/beispiel/shampoo.webp'], ['jobs', 'j4', 'photos/hood-after.webp']].map(([owner, owner_id, name]) => ({ owner, owner_id, id: picture(name), type: 'image/jpeg', name })),
+    calendar: {
+      weekdays: [5, 6, 0], holidays: true, fridayFrom: '14:00', perDay: 1, noticeDays: 1, blocked: [saturday(4)], extra: [move(saturday(2), 3)], google: { connected: true, ok: Date.now(), days: 1, dates: [move(saturday(4), 1)] },
+      packages: Object.fromEntries(Object.entries({ interior: 1, exterior: 1, full: 2, ceramic: 2, ceramicplus: 3, onestep: 2, twostage: 3, multistage: 4, complete: 4 }).map(([k, days]) => [k, { days, friday: k === 'exterior', perDay: k === 'exterior' ? 2 : 1, notice: days > 3 ? 14 : 0, leave: days > 3, warm: k.startsWith('ceramic') || k === 'complete' }]))
+    }
+  };
+}
+
+// The part of the server that the panel needs, on the examples in "s"
+function demoAnswer(s, path, method, body) {
+  const [area, id, action] = path.split('/'), get = method === 'GET', fresh = () => 'x' + Math.random().toString(36).slice(2);
+  const find = (list, key) => list.find(x => x.id === key), sum = items => items.reduce((n, i) => n + i.qty * i.price, 0);
+  const cost = c => ({ ...c, purchase_id: s.purchases.find(p => p.cost_id === c.id)?.id || null });
+  const valid = i => i.kind === 'invoice' && !i.cancelled_by, material = j => j.use.reduce((n, u) => n + u.cost, 0);
+  const client = i => find(s.clients, i.clientId), nextNumber = () => `${s.today.slice(0, 4)}-${String(s.invoices.length + 1).padStart(3, '0')}`;
+  const save = (list, extra = {}) => {
+    if (method === 'DELETE') { list.splice(list.indexOf(find(list, id)), 1); return { ok: true }; }
+    const old = id && find(list, id), record = { ...(old || { id: fresh() }), ...body, ...extra };
+    if (old) Object.assign(old, record); else list.unshift(record);
+    return { id: record.id };
+  };
+  if (area === 'auth') return { signedIn: true };
+  if (area === 'bookings') {
+    if (!get) Object.assign(find(s.bookings, id), body);
+    return { bookings: s.bookings, today: s.today };
+  }
+  if (area === 'jobs') {
+    if (get) return { today: s.today, tax: s.tax, jobs: s.jobs.map(j => { const c = find(s.clients, j.client_id), i = s.invoices.find(x => x.job_id === j.id && valid(x)); return { ...j, client_name: c.name, client_company: c.company, phone: c.phone, invoice_id: i?.id, invoice_number: i?.number, paid_at: i?.paid_at, material: material(j), warranty: !!j.warranty }; }).sort((a, b) => b.date.localeCompare(a.date)) };
+    const empty = { time: '', plate: '', note: '', status: 'planned', hours: 0, hall: 5000, other: 0, warranty: null, use: [], photos: [], protocol: { arrival: {}, arrival_at: null, handover: {}, handover_at: null } };
+    if (body.booking_id) {
+      const b = find(s.bookings, body.booking_id), c = { id: fresh(), name: b.name, company: '', street: '', city: '', phone: b.phone, email: b.email, note: '', paid: 0, rewards: 0 };
+      if (b.job_id) return { id: b.job_id };
+      s.clients.push(c);
+      s.jobs.unshift({ ...empty, id: b.job_id = fresh(), client_id: c.id, date: b.date, days: b.days, share: b.share, car: b.car, items: [{ text: 'Innenreinigung', qty: 1, price: 0 }], note: b.note });
+      return { id: b.job_id };
+    }
+    if (method === 'DELETE') return save(s.jobs);
+    const { client_id, date, days, share, time, car, plate, note, items, status } = body;
+    body = { client_id, date, days, share, time, car, plate, note, items, status };
+    return save(s.jobs, id ? {} : empty);
+  }
+  if (area === 'job') { const j = find(s.jobs, id), { id: _, note: __, ...c } = find(s.clients, j.client_id); return { tax: s.tax, today: s.today, job: { ...c, ...j }, use: j.use, photos: j.photos, protocol: j.protocol }; }
+  if (area === 'job-costs') { Object.assign(find(s.jobs, id), body); return {}; }
+  if (area === 'use') {
+    if (method === 'DELETE') { for (const j of s.jobs) j.use = j.use.filter(u => u.id !== id); return {}; }
+    const p = find(s.stock, body.stock_id);
+    p.qty = Math.max(0, p.qty - body.qty);
+    find(s.jobs, body.job_id).use.push({ id: fresh(), stock_id: p.id, name: p.name, unit: p.unit, qty: body.qty, cost: Math.round(body.qty * p.price) });
+    return {};
+  }
+  if (area === 'protocol') {
+    const j = find(s.jobs, id), c = find(s.clients, j.client_id);
+    j.protocol[body.part] = { ...body.data, about: { ...j, name: c.name, company: c.company, phone: c.phone, protocol: null } };
+    if (body.sign) j.protocol[body.part + '_at'] = new Date().toISOString();
+    return {};
+  }
+  if (area === 'warranty') { find(s.jobs, id).warranty = body; return {}; }
+  if (area === 'clients') {
+    if (!get) return save(s.clients, id ? {} : { paid: 0, rewards: 0 });
+    return { clients: s.clients.map(c => { const mine = s.jobs.filter(j => j.client_id === c.id).map(j => j.date).sort(); return { ...c, jobs: mine.length, last_date: mine.at(-1) }; }) };
+  }
+  if (area === 'invoices') {
+    if (get && !id) return { invoices: s.invoices.map(i => ({ ...i, total: sum(i.items), client: client(i).company || client(i).name })) };
+    if (get) { const i = find(s.invoices, id), j = find(s.jobs, i.job_id), old = i.cancels && find(s.invoices, i.cancels); return { ...i, total: sum(i.items), data: { seller: { name: 'Piotr Rafał Ostrowski', company: 'Piotr Ostrowski Auto Detailing', street: 'Am Hühnerbruch 33', city: '21354 Bleckede', phone: '+49 176 4152 8287', email: 'ostrowski.autodetailing@gmail.com', ...s.settings }, client: client(i), items: i.items, car: i.car, plate: j?.plate, serviceDate: j?.date || i.date, payDays: s.settings.payDays, cancels: old && { number: old.number, date: old.date } } }; }
+    if (method === 'PATCH') { Object.assign(find(s.invoices, id), { paid_how: body.paid_how, paid_at: body.paid_how ? s.today : null }); return {}; }
+    const i = { id: fresh(), number: nextNumber(), date: s.today, cancelled_by: null, paid_at: null, paid_how: null };
+    if (action === 'cancel') { const old = find(s.invoices, id); old.cancelled_by = i.id; s.invoices.unshift({ ...old, ...i, kind: 'storno', cancels: id, items: old.items.map(x => ({ ...x, price: -x.price })) }); return { id: i.id }; }
+    const j = find(s.jobs, body.job_id);
+    if (!sum(j.items)) return { error: 'no_price' };
+    s.invoices.unshift({ ...i, kind: 'invoice', job_id: j.id, clientId: j.client_id, car: j.car, items: j.items });
+    return { id: i.id };
+  }
+  if (area === 'invoice-settings') { if (!get) Object.assign(s.settings, body); return s.settings; }
+  if (area === 'tax') { s.tax = body.percent; return {}; }
+  if (area === 'finance') {
+    const open = s.invoices.filter(i => valid(i) && !i.paid_at);
+    return { tax: s.tax, today: s.today, years: [Number(s.today.slice(0, 4))], open: { n: open.length, total: open.reduce((n, i) => n + sum(i.items), 0) },
+      income: s.invoices.filter(i => valid(i) && i.paid_at?.startsWith(id)).map(i => ({ id: i.id, number: i.number, date: i.paid_at, paid_how: i.paid_how, total: sum(i.items), client: client(i).name })), costs: s.costs.filter(c => c.date.startsWith(id)).map(cost) };
+  }
+  if (area === 'costs') {
+    if (method === 'POST' && body.stock_id) find(s.stock, body.stock_id).qty += body.stock_qty;
+    return save(s.costs);
+  }
+  if (area === 'stock') {
+    if (get) return { stock: s.stock };
+    if (action === 'use') { const p = find(s.stock, id); p.qty = Math.max(0, p.qty + body.change); return {}; }
+    return save(s.stock);
+  }
+  if (area === 'tools') return get ? { tools: s.tools } : save(s.tools);
+  if (area === 'purchases') {
+    if (get) return { purchases: s.purchases.map(p => ({ ...p, category: find(s.costs, p.cost_id)?.category || null })) };
+    const old = id && find(s.purchases, id);
+    if (old?.cost_id) s.costs = s.costs.filter(c => c.id !== old.cost_id);
+    const cost_id = body.category ? fresh() : null;
+    if (cost_id) s.costs.unshift({ id: cost_id, date: body.date, category: body.category, text: [body.shop, body.text].filter(Boolean).join(': '), amount: body.amount, stock_id: null });
+    return save(s.purchases, { cost_id });
+  }
+  if (area === 'files' && get) return { files: s.files.filter(f => f.owner === id), size: 12400000 };
+  if (area === 'file' && method === 'DELETE') { s.files = s.files.filter(f => f.id !== id); return {}; }
+  if (area === 'calendar') {
+    if (!get) Object.assign(s.calendar, body);
+    const from = n => { const d = new Date(s.today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    return { ...s.calendar, next: Object.fromEntries(Object.keys(s.calendar.packages).map(k => [k, [from(20), from(27), from(34)]])) };
+  }
+  if (area === 'blocked' || area === 'extra') {
+    const list = s.calendar[area].filter(d => d !== body.date);
+    for (let d = body.date; method === 'POST' && d <= (body.to || body.date); d = new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10)) if (!list.includes(d)) list.push(d);
+    s.calendar[area] = list.sort();
+    return {};
+  }
+  if (area === 'stats') {
+    const days = Number(id), date = n => new Date(Date.parse(s.today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+    const daily = Array.from({ length: days }, (_, i) => ({ date: date(days - 1 - i), n: 3 + (i * 7 + (i % 5) * 4) % 13 })), visitors = daily.reduce((n, x) => n + x.n, 0);
+    const shares = [['visitor', '', 1], ['view', '', 1.8], ['calc', '', .3], ['booking', '', .03], ['whatsapp', '', .06], ['call', '', .03], ['mail', '', .01], ['instagram', '', .08], ['source', 'google.com', .5], ['source', 'instagram.com', .3], ['source', 'direct', .2], ['service', 'full', .12], ['service', 'interior', .1], ['device', 'phone', .7], ['device', 'computer', .3], ['country', 'DE', .9], ['country', 'PL', .1], ['hour', '9', .3], ['hour', '15', .3], ['hour', '20', .4]];
+    return { from: daily[0].date, today: s.today, before: daily[0].date, first: s.today, old: [], daily, totals: shares.map(([kind, value, n]) => ({ kind, value, n: Math.max(1, Math.round(visitors * n)) })) };
+  }
+  return { error: 'example' };
+}
+
+if (inDemo) {
+  document.documentElement.classList.add('demo');
+  delete window.PushManager; // The real notifications of this device stay as they are
+  const real = window.fetch;
+  window.fetch = async (url, { method = 'GET', body } = {}) => {
+    const path = /^\/api\/(?:admin\/)?(.*)$/.exec(url)?.[1];
+    if (path === undefined) return real(url);
+    const s = JSON.parse(sessionStorage.getItem(DEMO_DATA)) || demoData();
+    let answer;
+    try { answer = demoAnswer(s, decodeURIComponent(path), method, body ? JSON.parse(body) : {}); } catch (e) { console.error(e); answer = { error: 'example' }; }
+    sessionStorage.setItem(DEMO_DATA, JSON.stringify(s));
+    return new Response(JSON.stringify(answer), { status: answer.error ? 409 : 200 });
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    const bar = document.createElement('div'), button = document.createElement('button');
+    bar.className = 'demo-bar';
+    bar.lang = 'pl';
+    button.textContent = 'Wróć do moich danych';
+    button.onclick = () => setDemo(false);
+    bar.append('To są przykłady, nie Twoje dane.', button);
+    document.body.prepend(bar);
+  });
+  // Nobody is called or written to by accident
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="tel:"], a[href^="https://wa.me/"]');
+    if (!a) return;
+    e.preventDefault();
+    say(a.href.startsWith('tel:') ? 'Tu telefon zadzwoni do klienta.' : 'Tu otworzy się WhatsApp z klientem, a przy potwierdzonej rezerwacji także z gotową wiadomością.');
+  }, true);
+}

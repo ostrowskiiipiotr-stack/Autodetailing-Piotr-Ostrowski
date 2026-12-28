@@ -163,6 +163,11 @@ dialog h2:first-child { font-size: 22px; }
 dialog .fields > .actions { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: var(--card); border-top: 1px solid var(--line); }
 dialog .danger { margin-left: auto; }
 
+/* Example mode */
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; padding: 6px 16px; background: var(--wait); color: var(--wait-ink); font-size: 14px; font-weight: 500; }
+.demo-bar button { min-height: 40px; padding: 4px 14px; background: var(--card); border: 1px solid var(--wait-ink); border-radius: 8px; font-weight: 600; cursor: pointer; }
+.demo :is(.real, #demo-menu, #demo-side) { display: none; }
+
 /* Calendar */
 .month-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .month-head h2 { margin: 0; }
