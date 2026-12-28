@@ -1,5 +1,5 @@
 // Network first: visitors always get the current page, the cache is only used offline.
-const CACHE = 'site-v13';
+const CACHE = 'site-v14';
 const FILES = ['/', '/pl/', '/en/', '/site.css', '/site.js', '/impressum.html', '/datenschutz.html', '/legal.css', '/fonts/fonts.css', '/icons/icon.svg',
   '/fonts/montserrat-latin-wght-normal.woff2', '/fonts/montserrat-latin-ext-wght-normal.woff2',
   '/fonts/cormorant-garamond-latin-300-normal.woff2', '/fonts/cormorant-garamond-latin-ext-300-normal.woff2'];
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
 // Owner's notifications: the push itself is empty, the text comes from the panel's API
 self.addEventListener('push', e => {
   e.waitUntil(fetch('/api/admin/notice').then(r => (r.ok ? r.json() : null)).catch(() => null).then(n => self.registration.showNotification(
-    n?.title || 'Detailing Panel', { body: n?.body || 'Masz nowe powiadomienie w panelu.', icon: '/icons/icon-192.png', badge: '/icons/badge.png', data: n?.url || '/panel/' })));
+    n?.title || 'Detailing Panel', { body: n?.body || 'Masz nowe powiadomienie w panelu.', icon: '/icons/icon-192.png', badge: '/icons/badge.png', tag: String(n?.at || 'notice'), data: n?.url || '/panel/' })));
 });
 
 // Asks an open page whether it runs as an installed app

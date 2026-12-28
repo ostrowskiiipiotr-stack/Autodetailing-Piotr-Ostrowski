@@ -3,7 +3,7 @@ import { availability, calendarRoute, googleBroken, stillFree } from './calendar
 import { deleteOldPhotos, documentsRoute, eveningNotice, weekNotice } from './documents.js';
 import { financeRoute } from './finance.js';
 import { jobsRoute } from './jobs.js';
-import { isPushEndpoint, notifyOwner, vapidPublicKey } from './push.js';
+import { isPushEndpoint, notifyOwner, readNotice, retryNotice, vapidPublicKey } from './push.js';
 import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
 
@@ -82,7 +82,7 @@ async function adminRoute(path, request, env, body) {
   if (path === 'push-test' && method === 'POST') {
     return json({ sent: await notifyOwner(env, { title: 'Powiadomienia działają', body: 'Tak zobaczysz nową rezerwację.', url: '/panel/' }) });
   }
-  if (path === 'notice' && method === 'GET') return json(await getSetting(env, 'notice', null));
+  if (path === 'notice' && method === 'GET') return json(await readNotice(env));
   if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
   if (/^(finance|tax|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
   if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
@@ -116,7 +116,7 @@ async function api(request, env, ctx) {
 
 const page = (request, env, path) => env.ASSETS.fetch(new Request(new URL(path, request.url), request));
 
-const MONDAY = '30 6 * * MON'; // The same text as in wrangler.jsonc
+const MONDAY = '30 6 * * MON', RETRY = '*/10 * * * *'; // The same text as in wrangler.jsonc
 
 export default {
   async fetch(request, env, ctx) {
@@ -144,6 +144,7 @@ export default {
   },
 
   async scheduled(event, env) {
+    if (event.cron === RETRY) return retryNotice(env);
     if (event.cron === MONDAY) {
       await notifyOwner(env, await weekNotice(env));
       return;
