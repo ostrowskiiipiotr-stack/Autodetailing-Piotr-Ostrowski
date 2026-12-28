@@ -82,6 +82,11 @@ export async function financeRoute(path, method, env, body) {
       await addStock(env, id, body.change).run();
       return json({ ok: true });
     }
+    // A new package was opened today
+    if (id && action === 'open' && method === 'POST') {
+      await env.DB.prepare('UPDATE stock SET opened = ?, updated_at = ? WHERE id = ?').bind(berlinDate(), now(), id).run();
+      return json({ ok: true });
+    }
     // Packages for the next order. null leaves it to the app.
     if (id && action === 'buy' && method === 'POST') {
       if (body.packs !== null && !(Number.isInteger(body.packs) && body.packs >= 0 && body.packs <= 99)) throw invalid();
@@ -91,11 +96,11 @@ export async function financeRoute(path, method, env, body) {
     if ((!id && method === 'POST') || (id && !action && method === 'PUT')) {
       const link = text(body.link, 300);
       if (link && !/^https:\/\/\S+$/.test(link)) throw new HttpError(400, 'bad_link');
-      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, body.pack, link, text(body.code, 40), now()];
-      if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3]) || typeof s[5] !== 'number' || !(s[5] >= 0 && s[5] <= 10000000) || !amount(s[7]) || !s[7]) throw invalid();
+      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, body.pack, link, text(body.code, 40), text(body.place, 40), body.opened || null, body.keep_months ?? 0, now()];
+      if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3]) || typeof s[5] !== 'number' || !(s[5] >= 0 && s[5] <= 10000000) || !amount(s[7]) || !s[7] || (s[11] && !isDate(s[11])) || !Number.isInteger(s[12]) || s[12] < 0 || s[12] > 120) throw invalid();
       const key = id || crypto.randomUUID();
-      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, pack = ?, link = ?, code = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
-      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, pack, link, code, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
+      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, pack = ?, link = ?, code = ?, place = ?, opened = ?, keep_months = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
+      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, pack, link, code, place, opened, keep_months, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
       return json({ id: key }, id ? 200 : 201);
     }
     if (id && method === 'DELETE') {

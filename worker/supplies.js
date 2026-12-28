@@ -13,7 +13,25 @@ export const SHOP = 'Detailing House';
 const now = () => new Date().toISOString();
 const invalid = () => new HttpError(400, 'invalid');
 
-const readRecipes = async env => (await env.DB.prepare('SELECT r.stage, r.stock_id, r.qty, s.name, s.unit FROM recipes r JOIN stock s ON s.id = r.stock_id ORDER BY s.name COLLATE NOCASE').all()).results;
+const LEARN_JOBS = 3; // Weighed jobs that it takes before the scale counts more than the typed quantity
+const median = list => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// "typed" is what the owner wrote down, "qty" what counts. Once enough jobs were weighed, that is what the scale found out:
+// the usual quantity times the middle one of (weighed / expected) in the last ten jobs, so one odd job changes little.
+async function readRecipes(env) {
+  const [recipes, weighed] = await env.DB.batch([
+    env.DB.prepare('SELECT r.stage, r.stock_id, r.qty, s.name, s.unit FROM recipes r JOIN stock s ON s.id = r.stock_id ORDER BY s.name COLLATE NOCASE'),
+    env.DB.prepare("SELECT u.stock_id, SUM(u.qty) AS qty, j.items, j.size FROM job_use u JOIN jobs j ON j.id = u.job_id WHERE u.source = 'weighed' AND u.stock_id IS NOT NULL AND j.date >= ? GROUP BY u.stock_id, u.job_id ORDER BY j.date DESC").bind(berlinDate(-365))
+  ]);
+  const ratios = new Map();
+  for (const w of weighed.results) {
+    const list = ratios.get(w.stock_id) || [], expected = usualUse({ size: w.size, items: JSON.parse(w.items) }, recipes.results).find(n => n.stock_id === w.stock_id)?.qty;
+    if (expected && w.qty > 0 && list.length < 10) ratios.set(w.stock_id, [...list, w.qty / expected]);
+  }
+  return recipes.results.map(r => {
+    const list = ratios.get(r.stock_id) || [], learned = list.length >= LEARN_JOBS;
+    return { ...r, typed: r.qty, qty: learned ? Math.max(0.1, Math.round(r.qty * median(list) * 10) / 10) : r.qty, weighed: list.length, learned };
+  });
+}
 
 // Products and quantities that a job usually needs. A stage counts once, even if two services contain it.
 export function usualUse(job, recipes) {
@@ -49,14 +67,30 @@ export async function takeUsual(env, jobId) {
 
 // Every product with what the planned jobs need and what is on its way
 export async function readStock(env) {
-  const [stock, jobs, coming] = await env.DB.batch([
+  const [stock, jobs, coming, recent] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM stock ORDER BY name COLLATE NOCASE'),
     env.DB.prepare("SELECT items, size FROM jobs WHERE status = 'planned' AND used = 0"),
-    env.DB.prepare("SELECT i.stock_id, SUM(i.qty) AS qty FROM order_items i JOIN purchases p ON p.id = i.purchase_id WHERE i.received = 0 AND p.delivered = 0 AND p.status NOT IN ('unpaid', 'cancelled') AND i.stock_id IS NOT NULL GROUP BY i.stock_id")
+    env.DB.prepare("SELECT i.stock_id, SUM(i.qty) AS qty FROM order_items i JOIN purchases p ON p.id = i.purchase_id WHERE i.received = 0 AND p.delivered = 0 AND p.status NOT IN ('unpaid', 'cancelled') AND i.stock_id IS NOT NULL GROUP BY i.stock_id"),
+    env.DB.prepare('SELECT items, size FROM jobs ORDER BY date DESC LIMIT 20')
   ]);
   const recipes = await readRecipes(env), planned = new Map(), onTheWay = new Map(coming.results.map(c => [c.stock_id, c.qty]));
   for (const j of jobs.results) for (const n of usualUse({ ...j, items: JSON.parse(j.items) }, recipes)) planned.set(n.stock_id, (planned.get(n.stock_id) || 0) + n.qty);
-  return stock.results.map(s => ({ ...s, planned: planned.get(s.id) || 0, coming: onTheWay.get(s.id) || 0 }));
+  const cars = perCar(recipes, recent.results);
+  return stock.results.map(s => ({ ...s, planned: planned.get(s.id) || 0, coming: onTheWay.get(s.id) || 0, per_car: s.unit === 'Stk' ? 0 : cars.get(s.id) || 0, use_by: useBy(s) }));
+}
+// Average quantity for a car that needs the product at all, from the last jobs, or for all its stages together while there are none
+function perCar(recipes, jobs) {
+  const sums = new Map(), all = new Map();
+  for (const r of recipes) all.set(r.stock_id, (all.get(r.stock_id) || 0) + r.qty);
+  for (const j of jobs) for (const n of usualUse({ ...j, items: JSON.parse(j.items) }, recipes)) { const s = sums.get(n.stock_id) || [0, 0]; sums.set(n.stock_id, [s[0] + n.qty, s[1] + 1]); }
+  return new Map([...all].map(([id, qty]) => { const s = sums.get(id); return [id, s ? s[0] / s[1] : qty]; }));
+}
+// Last day of an opened package, the same day some months later
+export function useBy({ opened, keep_months }) {
+  if (!opened || !keep_months) return null;
+  const [y, m, d] = opened.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + keep_months + 1, 0, 12)); // Last day of that month
+  if (d < last.getUTCDate()) last.setUTCDate(d);
+  return last.toISOString().slice(0, 10);
 }
 // The same rule as in the panel: a wanted product runs low, or the planned jobs need more than there is
 export const runsOut = s => { const left = s.qty + s.coming - s.planned; return !!s.remind && left <= s.min_qty || left < 0; };

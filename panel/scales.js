@@ -1,6 +1,6 @@
 'use strict';
 /* Bottles on the scale: scan the tag, type what the scale shows, and the consumption goes to the job. Uses the helpers of finance.js and supplies.js. */
-let containers = [], weighJob = '', weighed = null, editedContainer = null, scaleBox = null, recentWeighings = [];
+let containers = [], weighJob = '', weighed = null, editedContainer = null, scaleBox = null, recentWeighings = [], checkWeight = null;
 const grams = n => showAmount(Math.round(n * 10) / 10) + ' g';
 const typed = n => showAmount(n).replace(/\s/g, '');
 const round2 = n => Math.round(n * 100) / 100;
@@ -83,7 +83,7 @@ function showWeighJobs() {
 }
 async function loadScales() {
   const [c, s] = await Promise.all([api('admin/containers'), api('admin/stock'), loadJobs()]);
-  ({ containers, box: scaleBox, recent: recentWeighings } = c);
+  ({ containers, box: scaleBox, recent: recentWeighings, check: checkWeight } = c);
   jobChosen = c.chosen !== null;
   if (jobChosen) weighJob = c.chosen;
   ({ stock } = s);
@@ -100,16 +100,20 @@ $('weigh-job').onchange = e => run(null, async () => {
 });
 $('weigh-search').oninput = showContainers;
 
+let checkedTag = ''; // Its tag is known from now on, although the last weighing did not know it
 /* The scale on the shelf, which reads the tag and sends the weight by itself */
 const BOX_STATUS = {
   unknown: 'Tego znacznika nie ma na żadnej butelce.', small: 'Ta butelka należy na mały blat. Zważ ją tam.', control: 'Kanister zważony, stan w magazynie poprawiony.', light: 'Pokazała mniej, niż waży pusta butelka. Zważ ją jeszcze raz.', same: 'Waga bez zmian, nic nie zapisano.'
 };
 const moment = at => new Date(at).toLocaleString('pl', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
 function showBox() {
-  const last = scaleBox?.last, unknown = last?.status === 'unknown' && !containers.some(c => c.tag === last.tag);
+  const last = scaleBox?.last, unknown = last?.status === 'unknown' && last.tag !== checkedTag && !containers.some(c => c.tag === last.tag);
   $('box-text').textContent = !scaleBox ? 'Gdy złożysz wagę, połącz ją tutaj z aplikacją.' : scaleBox.seen ? `Połączona. Ostatnio odezwała się ${moment(scaleBox.seen)}.` : 'Czeka na pierwsze połączenie. Wpisz kod w ustawieniach wagi.';
   $('box-last').textContent = last && BOX_STATUS[last.status] && (last.status !== 'unknown' || unknown) ? `Ostatnie ważenie, ${grams(last.grams)}: ${BOX_STATUS[last.status]}` : '';
-  $('box-assign').hidden = !unknown;
+  $('box-assign').hidden = $('box-check').hidden = !unknown;
+  const measured = Object.entries(checkWeight?.results || {});
+  $('box-accuracy').textContent = !scaleBox ? '' : !checkWeight ? 'Kontrola dokładności: naklej znacznik na rzecz o znanej wadze, postaw ją na wadze i kliknij „To ciężar kontrolny”.'
+    : `${measured.length ? 'Kontrola dokładności: ' + measured.map(([k, r]) => `${k === 'small' ? 'mały' : 'duży'} blat ${r.ok ? 'dobrze' : 'skalibruj'} (${r.off > 0 ? '+' : ''}${grams(r.off)}, ${moment(r.at)})`).join(', ') + '.' : 'Ciężar kontrolny zapisany.'}${checkWeight.due ? ' Minął miesiąc, postaw go na wadze.' : ''}`;
   const newer = scaleBox?.version && scaleBox.version < scaleBox.latest;
   $('box-program').textContent = !scaleBox?.version ? '' : !newer ? `Program wagi: ${scaleBox.version}, najnowszy.` : scaleBox.update ? `Program ${scaleBox.latest} czeka na wagę. Zainstaluje się po jej włączeniu albo po najbliższym ważeniu. Nie wyłączaj jej wtedy przez dwie minuty.` : `Program wagi: ${scaleBox.version}. Jest nowszy: ${scaleBox.latest}.`;
   $('box-update').hidden = !newer || scaleBox.update;
@@ -127,6 +131,17 @@ $('box-code').onclick = e => run(e.target, async () => {
   $('box-secret').textContent = code.match(/.{4}/g).join(' ');
   $('box-secret-row').hidden = false;
 });
+$('box-check').onclick = () => { $('check-grams').value = ''; say('', false, $('check-msg')); $('check-dialog').showModal(); };
+$('check-dialog').firstElementChild.onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('admin/scale/check', 'PUT', { tag: scaleBox.last.tag, grams: amountOf($('check-grams').value) });
+    checkedTag = scaleBox.last.tag;
+    $('check-dialog').close();
+    await loadScales();
+    say('Ciężar kontrolny zapisany. Postaw go na wadze jeszcze raz.');
+  }, $('check-msg'));
+};
 $('box-update').onclick = e => run(e.target, async () => { await api('admin/scale/update', 'PUT', {}); await loadScales(); });
 $('box-off').onclick = e => run(e.target, async () => {
   if (!confirm('Odłączyć wagę? Zapisane ważenia zostaną.')) return;
@@ -201,7 +216,7 @@ function showMix() {
   try { ml = amountOf($('mix-ml').value); } catch { $('mix-result').textContent = $('mix-hint').textContent = ''; return; }
   const c = weighed, { water, concentrate } = mixtureFor(ml, c);
   $('mix-result').textContent = `${grams(water)} wody, potem ${grams(concentrate)} koncentratu.`;
-  $('mix-hint').textContent = [concentrate < 20 && 'Koncentratu jest mało. Odmierz go na małym blacie, jeśli pełna butelka waży mniej niż 1 kg, albo zrób więcej płynu.',
+  $('mix-hint').textContent = [c.volume && c.tare && ml + mixtureOf(Math.max(0, c.weight - c.tare), c) > c.volume + 5 && 'Razem z resztką to więcej, niż mieści butelka. Jeśli jest pusta, najpierw ją zważ.', concentrate < 20 && 'Koncentratu jest mało. Odmierz go na małym blacie, jeśli pełna butelka waży mniej niż 1 kg, albo zrób więcej płynu.',
     !scaleBox ? 'Waga na półce nie jest jeszcze połączona.' : !c.tag ? 'Przypisz do butelki znacznik, wtedy waga poprowadzi Cię krok po kroku.' : 'Po wysłaniu masz 30 minut, żeby postawić butelkę na wadze. Zacznij, gdy ekran pokaże „Dolej wodę”.'].filter(Boolean).join(' ');
 }
 $('mix-ml').oninput = showMix;
@@ -210,7 +225,9 @@ $('weigh-mix').onclick = () => {
   $('weigh-dialog').close();
   $('mix-title').textContent = c.name;
   $('mix-info').textContent = `${containerName(c)}. Rozcieńczenie zmienisz w „Edytuj butelkę”.`;
-  $('mix-ml').value = '500';
+  // What still fits into the bottle, rounded down
+  const inside = c.tare ? mixtureOf(Math.max(0, c.weight - c.tare), c) : 0;
+  $('mix-ml').value = c.volume ? Math.max(0, Math.floor((c.volume - inside) / 10) * 10) || '' : '500';
   $('mix-send').hidden = !scaleBox || !c.tag;
   say('', false, $('mix-msg'));
   showMix();
@@ -229,7 +246,7 @@ $('mix-dialog').firstElementChild.onsubmit = e => {
 /* A bottle or canister */
 function showKind() {
   const canister = $('container-kind').value === 'canister';
-  $('container-water-row').hidden = $('container-water-hint').hidden = $('container-tare-hint').hidden = canister;
+  $('container-volume-row').hidden = $('container-water-row').hidden = $('container-water-hint').hidden = $('container-tare-hint').hidden = canister;
   $('container-water').required = !canister;
   $('container-tare').required = canister;
 }
@@ -242,6 +259,7 @@ function openContainer(c, tag = '', measured = null) {
   $('container-kind').value = c ? c.kind : 'bottle';
   $('container-label').value = c ? c.label : '';
   $('container-water').value = c ? typed(c.water) : '';
+  $('container-volume').value = c?.volume ? typed(c.volume) : '';
   $('container-tare').value = c?.tare ? typed(c.tare) : '';
   $('container-weight').value = c ? typed(c.weight) : measured ? typed(measured.grams) : '';
   $('container-fine').checked = c ? !!c.fine : measured?.scale === 'small';
@@ -259,7 +277,7 @@ $('container-dialog').firstElementChild.onsubmit = e => {
   run(e.submitter, async () => {
     const kind = $('container-kind').value, number = id => ($(id).value.trim() ? amountOf($(id).value) : 0);
     await api('admin/containers' + (editedContainer ? '/' + editedContainer.id : ''), editedContainer ? 'PUT' : 'POST', { stock_id: $('container-stock').value, kind, label: $('container-label').value, tag: $('container-tag').value,
-      water: kind === 'canister' ? 0 : amountOf($('container-water').value), tare: number('container-tare'), weight: amountOf($('container-weight').value), density: amountOf($('container-density').value), fine: $('container-fine').checked });
+      water: kind === 'canister' ? 0 : amountOf($('container-water').value), tare: number('container-tare'), volume: kind === 'canister' ? 0 : number('container-volume'), weight: amountOf($('container-weight').value), density: amountOf($('container-density').value), fine: $('container-fine').checked });
     $('container-dialog').close();
     await loadScales();
     say('Butelka zapisana.');

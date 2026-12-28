@@ -148,6 +148,8 @@ summary { min-height: 48px; padding: 12px 0; font-weight: 500; cursor: pointer; 
 .dose { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .dose label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
 .dose label span { display: flex; flex: none; align-items: center; gap: 6px; }
+.dose label .name { display: block; flex: 1; }
+.dose label .name small { display: block; color: var(--mid); }
 .dose input { width: 76px; text-align: right; }
 .dose .danger { padding-right: 0; }
 .doses select { display: block; width: 100%; margin: 14px 0; }

@@ -17,7 +17,7 @@
 const int VERSION = 1; // One more for every release, see release.sh
 const char SERVER[] = "https://piotr-ostrowski-autodetailing.de/api/scale", PROGRAM[] = "https://piotr-ostrowski-autodetailing.de/panel/waga.bin";
 const char SETUP_NAME[] = "Waga", SETUP_PASSWORD[] = "wagawaga"; // Only reachable while somebody holds the button for 5 seconds
-const int BIG_DT = 32, BIG_SCK = 33, SMALL_DT = 25, SMALL_SCK = 26, NFC_FROM = 16, NFC_TO = 17, BUZZER = 27, BUTTON = 13, SDA_PIN = 21, SCL_PIN = 22;
+const int BIG_DT = 32, BIG_SCK = 33, SMALL_DT = 25, SMALL_SCK = 26, NFC_FROM = 16, NFC_TO = 17, BUZZER = 27, BUTTON = 13, SDA_PIN = 21, SCL_PIN = 22, LIGHT = 4;
 
 extern const uint8_t certsStart[] asm("_binary_x509_crt_bundle_start");
 extern const uint8_t certsEnd[] asm("_binary_x509_crt_bundle_end");
@@ -30,14 +30,36 @@ Pn532 nfc(Serial2);
 bool nfcWorks = false;
 String wifiName, wifiPassword, code;
 
-/* Sounds */
+/* Light: a stick of 8 WS2812 LEDs. Everything works without it, too. */
+enum Color : uint32_t { DARK = 0, GREEN = 0x003C00, YELLOW = 0x3C2000, RED = 0x460000, BLUE = 0x000A32 }; // RRGGBB, far from full power, which would dazzle and load the USB supply
+struct { Color now = DARK, next = DARK; uint32_t until = 0, nextMs = 0; bool ready = false; } lamp;
+void shine(Color c) {
+  if (!lamp.ready || c == lamp.now) return;
+  lamp.now = c;
+  static rmt_data_t bits[8 * 24];
+  const uint32_t grb = (c & 0xFF00) << 8 | (c & 0xFF0000) >> 8 | (c & 0xFF);
+  for (int i = 0; i < 8 * 24; i++) {
+    const bool one = grb >> (23 - i % 24) & 1; // 0.1 us per tick: 0.8 + 0.4 us is a one, 0.4 + 0.8 us a zero
+    bits[i].level0 = 1; bits[i].duration0 = one ? 8 : 4;
+    bits[i].level1 = 0; bits[i].duration1 = one ? 4 : 8;
+  }
+  rmtWrite(LIGHT, bits, 8 * 24, 20);
+}
+// A color for some time, and perhaps a second one after it
+void light(Color c, uint32_t ms, Color next = DARK, uint32_t nextMs = 0) { shine(c); lamp.until = millis() + ms; lamp.next = next; lamp.nextMs = nextMs; }
+void updateLight() {
+  if (lamp.now == DARK || (int32_t)(millis() - lamp.until) < 0) return;
+  light(lamp.next, lamp.nextMs);
+}
+
+/* Sounds, and the color that goes with them */
 void note(int hertz, int ms) { tone(BUZZER, hertz); delay(ms); noTone(BUZZER); delay(50); }
-void soundTag() { note(2000, 60); }
-void soundSaved() { note(2000, 100); note(2700, 180); }
-void soundStored() { note(2000, 700); }                                  // No internet, sent later
-void soundUnknown() { for (int i = 0; i < 3; i++) note(2700, 90); }      // Tag without a bottle: assign it in the panel
-void soundSmall() { note(2700, 120); note(2000, 120); note(2700, 120); note(2000, 120); } // Put it on the small plate
-void soundError() { note(500, 600); }
+void soundTag() { light(BLUE, 4000); note(2000, 60); }
+void soundSaved() { light(GREEN, 4000); note(2000, 100); note(2700, 180); }
+void soundStored() { light(BLUE, 4000); note(2000, 700); }                                  // No internet, sent later
+void soundUnknown() { light(YELLOW, 8000); for (int i = 0; i < 3; i++) note(2700, 90); }      // Tag without a bottle: assign it in the panel
+void soundSmall() { light(YELLOW, 3000); note(2700, 120); note(2000, 120); note(2700, 120); note(2000, 120); } // Put it on the small plate
+void soundError() { light(RED, 6000); note(500, 600); }
 
 /* Display. Everything works without it, too. */
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
@@ -133,12 +155,34 @@ void readCells() {
 }
 
 /* Weights on their way to the server. Lost ones do no harm: the next weighing of the bottle contains their consumption. */
-struct Weight { char id[37]; char tag[32]; float grams; bool onSmall; uint32_t at; };
+struct Weight { char id[37]; char tag[32]; float grams; bool onSmall, old; uint32_t at; uint32_t clock; }; // at: millis(), clock: seconds since 1970 or 0, old: from before the power was off
 const int MOST = 50;
 Weight waiting[MOST];
 int waitingCount = 0;
 uint32_t nextTry = 0, nextHello = 0;
 
+// The clock comes from the internet. 0: not known yet
+uint32_t clockNow() { const time_t t = time(nullptr); return t > 1700000000 ? t : 0; }
+uint32_t ageOf(const Weight &w) {
+  const uint32_t age = !w.old ? (millis() - w.at) / 1000 : w.clock && clockNow() > w.clock ? clockNow() - w.clock : 0;
+  return min(age, (uint32_t)(7 * 86400 - 600)); // The server takes nothing older
+}
+// What could not be sent survives a power cut. Written only when something waits, because the memory wears out.
+bool stored = false;
+void keepWaiting() {
+  if (!waitingCount && !stored) return;
+  for (int i = 0; i < waitingCount; i++) if (!waiting[i].old && !waiting[i].clock && clockNow()) waiting[i].clock = clockNow() - ageOf(waiting[i]);
+  if (waitingCount) store.putBytes("waiting", waiting, waitingCount * sizeof(Weight)); else store.remove("waiting");
+  stored = waitingCount > 0;
+}
+void readWaiting() {
+  const size_t size = store.getBytesLength("waiting");
+  if (!size || size > sizeof waiting || size % sizeof(Weight)) return;
+  store.getBytes("waiting", waiting, size);
+  waitingCount = size / sizeof(Weight);
+  for (int i = 0; i < waitingCount; i++) waiting[i].old = true;
+  stored = true;
+}
 void makeId(char *id) {
   uint8_t r[16];
   esp_fill_random(r, sizeof r);
@@ -213,6 +257,14 @@ void report(const String &answer) {
   const String status = valueOf(answer, "status"), name = valueOf(answer, "name");
   if (status == "unknown") { say(8000, "Nowa naklejka", "Przypisz ją", "w aplikacji"); soundUnknown(); }
   else if (status == "small") { say(30000, "Mały blat", "Postaw butelkę", "na małym blacie"); soundSmall(); weigher.again(millis()); }
+  else if (status == "check") {
+    const bool ok = valueOf(answer, "ok") == "true";
+    String off = valueOf(answer, "change");
+    if (off.toFloat() > 0) off = "+" + off;
+    off.replace(".", ",");
+    say(10000, ok ? "Waga dokładna" : "Skalibruj wagę", "Różnica", (off + " g").c_str());
+    if (ok) soundSaved(); else soundError();
+  }
   else if (status == "light") { say(8000, "Za lekka", name.c_str(), "Sprawdź butelkę"); soundError(); }
   else {
     const float change = valueOf(answer, "change").toFloat();
@@ -220,8 +272,10 @@ void report(const String &answer) {
     if (status == "use" || status == "refill") { text += String(fabsf(change), weigher.onSmall ? 1 : 0) + " g"; text.replace(".", ","); }
     say(8000, "Zapisane", name.c_str(), text.c_str());
     const String left = valueOf(answer, "left");
-    if (left.length()) thenSay(6000, valueOf(answer, "buy") == "true" ? "Zamów" : "W magazynie", name, "Zostało " + left);
+    const bool buy = valueOf(answer, "buy") == "true";
+    if (left.length()) { const String place = valueOf(answer, "place"); thenSay(6000, buy ? "Zamów" : "W magazynie", place.length() ? "Zostało " + left : name, place.length() ? place : "Zostało " + left); }
     soundSaved();
+    if (buy) light(GREEN, 4000, YELLOW, 8000);
     const float water = valueOf(answer, "water").toFloat(), concentrate = valueOf(answer, "concentrate").toFloat();
     if (water > 0 && concentrate > 0) {
       if (mixer.begin(weigher.onSmall ? small : big, water, concentrate, millis())) say(2500, "Rozcieńczanie", name.c_str(), "Najpierw woda");
@@ -233,10 +287,11 @@ void sayStored() { say(6000, "Brak internetu", "Zapisane w wadze,", "wyślę pó
 // Sends the oldest weight. "fresh": somebody stands there and waits for the sound.
 void sendNext(bool fresh) {
   if (!waitingCount) return;
-  if (WiFi.status() != WL_CONNECTED) { if (fresh) sayStored(); return; }
+  if (WiFi.status() != WL_CONNECTED) { if (fresh) { keepWaiting(); sayStored(); } return; }
   Weight &w = waiting[0];
+  if (w.old && w.clock && !clockNow() && millis() < 60000) { nextTry = millis() + 2000; if (fresh) { keepWaiting(); sayStored(); } return; } // Its age needs the clock
   char body[200];
-  snprintf(body, sizeof body, "{\"id\":\"%s\",\"tag\":\"%s\",\"grams\":%.1f,\"scale\":\"%s\",\"age\":%lu}", w.id, w.tag, w.grams, w.onSmall ? "small" : "big", (unsigned long)((millis() - w.at) / 1000));
+  snprintf(body, sizeof body, "{\"id\":\"%s\",\"tag\":\"%s\",\"grams\":%.1f,\"scale\":\"%s\",\"age\":%lu}", w.id, w.tag, w.grams, w.onSmall ? "small" : "big", (unsigned long)ageOf(w));
   if (fresh) say(1000, "Wysyłam");
   String answer;
   const int status = post(body, answer);
@@ -244,8 +299,10 @@ void sendNext(bool fresh) {
   if (status == 200) { keepProgram(); readOffer(answer); }
   if (status == 200 || status == 400 || status == 409) {
     memmove(waiting, waiting + 1, --waitingCount * sizeof(Weight));
+    keepWaiting();
     if (fresh && !waitingCount) { if (status == 200) report(answer); else { say(8000, "Błąd", "Zważ jeszcze raz"); soundError(); } }
   } else {
+    if (fresh) keepWaiting();
     nextTry += 20000;
     if (fresh) { if (status == 401) { say(10000, "Zły kod", "Połącz wagę", "w aplikacji"); soundError(); } else sayStored(); }
   }
@@ -259,6 +316,8 @@ void keepWeight() {
   w.grams = weigher.grams;
   w.onSmall = weigher.onSmall;
   w.at = millis();
+  w.old = false;
+  w.clock = clockNow();
   Serial.printf("Weight: %s %.1f g\n", w.tag, w.grams);
 }
 
@@ -359,6 +418,9 @@ void setup() {
   code = store.getString("code", "");
   big.factor = store.getFloat("big", 0);
   small.factor = store.getFloat("small", 0);
+  readWaiting();
+  lamp.ready = rmtInit(LIGHT, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
+  if (lamp.ready) { lamp.now = BLUE; shine(DARK); }
   startScreen();
   say(0, "Uruchamiam");
   delay(300);
@@ -367,6 +429,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(wifiName.c_str(), wifiPassword.c_str());
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
   if (nfcWorks) soundTag(); else { say(8000, "Czytnik NFC", "nie odpowiada"); soundError(); }
 }
 
@@ -375,11 +438,12 @@ void loop() {
   const uint32_t now = millis();
   const auto due = [now](uint32_t at) { return (int32_t)(now - at) >= 0; };
   readCells();
+  updateLight();
   checkButton();
   if (mixer.active) {
     static bool stopped = false;
     if (!mixer.standing() || mixer.left() > 0) stopped = false;
-    else if (!stopped) { stopped = true; note(2700, 60); }
+    else if (!stopped) { stopped = true; light(RED, 1500); note(2700, 60); }
     switch (mixer.step(now)) {
       case Pour::next: say(2000, "Teraz koncentrat"); soundTag(); break;
       case Pour::tooMuch: say(3000, "Za mocne", "Dolej wody"); soundSmall(); break;

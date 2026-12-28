@@ -59,13 +59,13 @@ function stageForm({ key, services }, recipes) {
   const rows = el('div', {}), pick = el('select', { ariaLabel: 'Dodaj produkt: ' + STAGE_NAMES[key] });
   const used = () => [...rows.children].map(r => r.dataset.id);
   const drawPick = () => pick.replaceChildren(el('option', { value: '', textContent: 'Dodaj produkt' }), ...stock.filter(s => !used().includes(s.id)).map(s => el('option', { value: s.id, textContent: s.name })));
-  const add = (s, qty) => {
-    const row = el('div', { className: 'dose' }, el('label', {}, s.name, el('span', {}, el('input', { inputMode: 'decimal', required: true, value: qty ? showAmount(qty).replace(/\s/g, '') : '' }), unitName(s.unit))),
+  const add = (s, qty, r) => {
+    const row = el('div', { className: 'dose' }, el('label', {}, el('span', { className: 'name' }, s.name, r?.weighed ? el('small', { textContent: r.learned ? `Z wagi: ${amountUnit(r.qty, s.unit)}, to się liczy` : `Zważone zlecenia: ${r.weighed} z 3` }) : null), el('span', {}, el('input', { inputMode: 'decimal', required: true, value: qty ? showAmount(qty).replace(/\s/g, '') : '' }), unitName(s.unit))),
       el('button', { type: 'button', className: 'danger', textContent: 'Usuń', ariaLabel: 'Usuń ' + s.name, onclick: () => { row.remove(); drawPick(); } }));
     row.dataset.id = s.id;
     rows.append(row);
   };
-  recipes.filter(r => r.stage === key).forEach(r => add(stock.find(s => s.id === r.stock_id), r.qty));
+  recipes.filter(r => r.stage === key).forEach(r => add(stock.find(s => s.id === r.stock_id), r.typed ?? r.qty, r));
   drawPick();
   pick.onchange = () => { add(stock.find(s => s.id === pick.value)); drawPick(); rows.lastChild.querySelector('input').focus(); };
   return el('details', { className: 'product' }, el('summary', {}, el('span', { className: 'name' }, STAGE_NAMES[key], el('small', { textContent: 'Pakiety: ' + services.map(n => SERVICE_SHORT[n]).join(', ') })), el('span', { className: 'meta', textContent: rows.children.length || 'pusto' }), icon('next')),
