@@ -31,7 +31,7 @@ function demoData() {
       booking('b3', 'cancelled', saturday(1), 'full', 2, 'Kia Ceed', 'Sam Sample', { lang: 'en' })],
     jobs: [
       job('j1', 'c1', saturday(1), 'BMW X5', 'HH-XX 200', [item('Komplettaufbereitung', 429), item('Tierhaarentfernung', 49)], { days: 2, time: '09:00', note: 'Klucz odbiera żona klienta' }),
-      job('j2', 'c3', d(-2), 'Audi A4', 'OD-XX 300', [item('Innenreinigung', 239)], { status: 'done', hours: 10, use: [{ id: 'u1', stock_id: 's2', name: 'Interior Cleaner', unit: 'ml', qty: 80, cost: 56, source: 'usual' }] }),
+      job('j2', 'c3', today, 'Audi A4', 'OD-XX 300', [item('Innenreinigung', 239)], { status: 'done', hours: 10, use: [{ id: 'u1', stock_id: 's2', name: 'Interior Cleaner', unit: 'ml', qty: 80, cost: 56, source: 'usual' }] }),
       job('j3', 'c2', d(-5), 'Mercedes Vito', 'OD-XX 400', [item('Außenpflege', 199)], { status: 'done', hours: 5 }),
       job('j4', 'c1', golf.date, golf.car, golf.plate, golf.items, { status: 'done', hours: 15, other: 1500, days: 2, use: [{ id: 'u2', stock_id: 's1', name: 'Shampoo Neutral', unit: 'ml', qty: 20, cost: 18 }],
         photos: [{ id: picture('photos/rear-before.webp'), part: 'arrival' }, { id: picture('photos/clean.webp'), part: 'handover' }],

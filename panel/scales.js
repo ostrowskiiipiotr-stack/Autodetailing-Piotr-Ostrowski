@@ -1,6 +1,6 @@
 'use strict';
 /* Bottles on the scale: scan the tag, type what the scale shows, and the consumption goes to the job. Uses the helpers of finance.js and supplies.js. */
-let containers = [], weighJob = null, weighed = null, editedContainer = null;
+let containers = [], weighJob = '', weighed = null, editedContainer = null;
 const grams = n => showAmount(Math.round(n * 10) / 10) + ' g';
 const typed = n => showAmount(n).replace(/\s/g, '');
 const round2 = n => Math.round(n * 100) / 100;
@@ -68,12 +68,18 @@ function showContainers() {
   $('weigh-empty').textContent = stock.some(s => s.unit !== 'Stk') ? 'Dodaj pierwszą butelkę: wybierz produkt, wpisz rozcieńczenie i zważ ją. Potem po każdym zleceniu wystarczy jedno ważenie.' : 'Dodaj najpierw produkty w Magazynie. Potem przypiszesz do nich butelki.';
   $('container-list').replaceChildren(...(list.length ? [...group('Butelki', list.filter(c => c.kind === 'bottle')), ...group('Kanistry', list.filter(c => c.kind === 'canister'))] : [el('p', { className: 'empty', textContent: 'Nie ma takiej butelki.' })]));
 }
-// Jobs that have begun. The one of today comes first, otherwise the latest.
+// The job of today is chosen by its date, otherwise one that ended yesterday. A choice made by hand counts until the next day.
+let jobChosen = '';
+const jobByDate = begun => {
+  const on = date => begun.filter(j => j.date <= date && lastDay(j.date, j.days) >= date), now = on(today), list = now.length ? now : on(lastDay(today, 0));
+  return { job: list.find(j => j.status === 'planned') || list[0], several: list.length > 1 };
+};
 function showWeighJobs() {
-  const begun = jobs.filter(j => j.date <= today).slice(0, 30), current = begun.find(j => lastDay(j.date, j.days) >= today) || begun[0];
-  if (weighJob === null || (weighJob && !jobs.some(j => j.id === weighJob))) weighJob = current?.id || '';
+  const begun = jobs.filter(j => j.date <= today).slice(0, 30), auto = jobByDate(begun), byHand = jobChosen === today && (!weighJob || jobs.some(j => j.id === weighJob));
+  if (!byHand) weighJob = auto.job?.id || '';
   const chosen = jobs.find(j => j.id === weighJob), list = chosen && !begun.includes(chosen) ? [chosen, ...begun] : begun;
   $('weigh-job').replaceChildren(...list.map(j => el('option', { value: j.id, textContent: `${j.car}${j.plate ? ` (${j.plate})` : ''}, ${day(j.date)}`, selected: j.id === weighJob })), el('option', { value: '', textContent: 'Bez zlecenia, tylko odejmij z magazynu', selected: !weighJob }));
+  $('weigh-job-text').textContent = byHand ? 'Wybrane ręcznie, tylko na dzisiaj.' : auto.several ? 'W tym dniu masz więcej niż jedno auto. Sprawdź, czy wybrane jest właściwe.' : auto.job ? 'Wybrane samo po dacie zlecenia.' : 'Nie ma zlecenia na dzisiaj ani na wczoraj.';
 }
 async function loadScales() {
   const [c, s] = await Promise.all([api('admin/containers'), api('admin/stock'), loadJobs()]);
@@ -83,8 +89,8 @@ async function loadScales() {
   showContainers();
   showReading();
 }
-function openScales(jobId) { weighJob = jobId; return openTab('weigh'); }
-$('weigh-job').onchange = () => { weighJob = $('weigh-job').value; };
+function openScales(jobId) { weighJob = jobId; jobChosen = today; return openTab('weigh'); }
+$('weigh-job').onchange = () => { weighJob = $('weigh-job').value; jobChosen = today; showWeighJobs(); };
 $('weigh-search').oninput = showContainers;
 
 /* Weighing */
