@@ -266,6 +266,22 @@
 <p class="hint">Jeśli w tym roku wystawiałeś już rachunki ręcznie, wpisz kolejny numer.</p>
 <button class="primary">Zapisz</button>
 </form></div>
+<div class="panel"><h2>Automatyczne odpowiedzi</h2>
+<p id="reply-state"></p>
+<form id="reply-key" class="fields" hidden><label>Klucz Resend<input id="reply-secret" type="password" autocomplete="off" required></label>
+<button class="primary">Włącz i wyślij próbny mail</button></form>
+<div id="reply-on" class="fields" hidden><label class="check"><input type="checkbox" name="received">Gdy przyjdzie zapytanie ze strony</label>
+<label class="check"><input type="checkbox" name="confirmed">Gdy potwierdzę termin</label>
+<label class="check"><input type="checkbox" name="cancelled">Gdy odwołam termin</label></div>
+<details><summary>Zmień teksty</summary>
+<form id="reply-form" class="fields">
+<label>Wiadomość<select id="reply-kind"><option value="received">Zapytanie przyjęte</option><option value="confirmed">Termin potwierdzony</option><option value="cancelled">Termin odwołany</option></select></label>
+<label>Język klienta<select id="reply-lang"><option value="de">Niemiecki</option><option value="pl">Polski</option><option value="en">Angielski</option></select></label>
+<label>Tekst<textarea id="reply-text" rows="10" maxlength="1500" required></textarea></label>
+<p class="hint">Aplikacja sama wstawi {name}, {service}, {date} i {car}, czyli imię, usługę, termin i auto. Podpis i kontakt dodają się na końcu.</p>
+<div class="actions"><button class="primary">Zapisz</button><button type="button" id="reply-reset" class="quiet">Przywróć pierwotny</button></div>
+</form></details>
+<div class="actions"><button id="reply-test" class="secondary" hidden>Wyślij próbny mail</button><button id="reply-off" class="danger" hidden>Wyłącz</button></div></div>
 <div class="panel" id="mail-panel"><h2>Zamówienia z maila sklepu</h2>
 <p id="mail-text"></p>
 <div id="mail-code" hidden><p>Kod z Gmaila: <strong id="mail-number"></strong></p>

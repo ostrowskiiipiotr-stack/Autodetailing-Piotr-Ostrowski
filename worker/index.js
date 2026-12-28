@@ -6,6 +6,7 @@ import { jobsRoute } from './jobs.js';
 import { mailRoute, receiveMail } from './mail.js';
 import { purchasesRoute } from './purchases.js';
 import { isPushEndpoint, notifyOwner, readNotice, retryNotice, vapidPublicKey } from './push.js';
+import { addReplies, repliesRoute, replyTo } from './replies.js';
 import { suppliesRoute } from './supplies.js';
 import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
@@ -49,6 +50,7 @@ async function createBooking(request, env, ctx, body) {
   if (!done.meta.changes) throw new HttpError(409, 'day_taken');
   ctx.waitUntil(countBooking(env));
   ctx.waitUntil(notifyOwner(env, { title: `Nowa rezerwacja: ${showDate(b.date)}${days > 1 ? ` (${days} dni)` : ''}`, body: `${b.name}, ${b.car}\n${SERVICES[b.service]}`, url: '/panel/' }));
+  ctx.waitUntil(replyTo(env, id, 'received'));
   return json({ ok: true }, 201);
 }
 
@@ -56,7 +58,7 @@ async function adminRoute(path, request, env, body) {
   const method = request.method;
   if (path === 'bookings' && method === 'GET') {
     const { results } = await env.DB.prepare("SELECT b.*, j.id AS job_id FROM bookings b LEFT JOIN jobs j ON j.booking_id = b.id WHERE b.date >= ? OR b.status IN ('new', 'confirmed') ORDER BY b.date, b.created_at").bind(berlinDate(-90)).all();
-    return json({ bookings: results, today: berlinDate() });
+    return json({ bookings: await addReplies(env, results), today: berlinDate() });
   }
   const id = /^bookings\/([\w-]{36})$/.exec(path)?.[1];
   if (id && method === 'PATCH') {
@@ -65,7 +67,9 @@ async function adminRoute(path, request, env, body) {
     const status = body.status ?? old.status, date = body.date ?? old.date;
     if (!['new', 'confirmed', 'done', 'cancelled'].includes(status) || !isDate(date)) throw new HttpError(400, 'invalid');
     await env.DB.prepare('UPDATE bookings SET status = ?, date = ?, updated_at = ? WHERE id = ?').bind(status, date, new Date().toISOString(), id).run();
-    return json({ ok: true });
+    // Only a change made here is news for the customer, not one that follows from a job
+    const news = status !== old.status && (status === 'confirmed' || (status === 'cancelled' && old.status !== 'done'));
+    return json({ ok: true, mail: news ? await replyTo(env, id, status) : null });
   }
   if (id && method === 'DELETE') {
     await env.DB.prepare('DELETE FROM bookings WHERE id = ?').bind(id).run();
@@ -91,6 +95,7 @@ async function adminRoute(path, request, env, body) {
   if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
   if (/^(files|file|tools|purchases)(\/|$)/.test(path)) return purchasesRoute(path, method, env, body);
   if (/^(recipes|order)(\/|$)/.test(path)) return suppliesRoute(path, method, env, body);
+  if (/^replies(\/|$)/.test(path)) return repliesRoute(path, method, env, body);
   if (path === 'order-mail') return mailRoute(method, env);
   if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');

@@ -24,6 +24,7 @@ function demoData() {
   const product = (id, name, unit, pack, qty, min_qty, price, note = '') => ({ id, name, unit, pack, qty, min_qty, price: price / pack, note, link: '', buy: null, remind: 1 });
   return {
     today, tax: 30,
+    replies: { ready: true, on: { received: true, confirmed: true, cancelled: true }, texts: {}, standard: Object.fromEntries(['de', 'pl', 'en'].map(l => [l, { received: 'Hallo {name}, Ihre Anfrage für {date} ist da.', confirmed: 'Hallo {name}, Ihr Termin am {date} ist bestätigt.', cancelled: 'Hallo {name}, der Termin am {date} findet nicht statt.' }])) },
     clients: [client('c1', 'Max Mustermann', '', 'Musterweg 1', '20095 Hamburg', '0176 04069001', 'max@example.com', 'Woli kontakt po 17:00', 5), client('c2', 'Anna Beispiel', 'Beispiel GmbH', 'Probeallee 12', '22885 Barsbüttel', '0176 04069002', 'anna@example.com', '', 1), client('c3', 'Jan Przykładowy', '', '', '', '0176 04069003', '', '', 0)],
     bookings: [
       booking('b1', 'new', saturday(3), 'onestep', 2, 'Tesla Model 3', 'Lena Muster', { price_low: 349, price_high: 349, note: 'Kratzer an der Fahrertür' }),
@@ -91,7 +92,7 @@ function demoAnswer(s, path, method, body) {
   if (area === 'auth') return { signedIn: true };
   if (area === 'bookings') {
     if (!get) Object.assign(find(s.bookings, id), body);
-    return { bookings: s.bookings, today: s.today };
+    return { mail: body?.status === 'confirmed' ? 'sent' : null, bookings: s.bookings.map(b => ({ ...b, reply: `Hallo ${b.name}, vielen Dank für Ihre Anfrage.` })), today: s.today };
   }
   if (area === 'jobs') {
     if (get) return { today: s.today, tax: s.tax, jobs: s.jobs.map(j => { const c = find(s.clients, j.client_id), i = s.invoices.find(x => x.job_id === j.id && valid(x)); return { ...j, client_name: c.name, client_company: c.company, phone: c.phone, invoice_id: i?.id, invoice_number: i?.number, paid_at: i?.paid_at, material: material(j), warranty: !!j.warranty }; }).sort((a, b) => b.date.localeCompare(a.date)) };
@@ -169,6 +170,11 @@ function demoAnswer(s, path, method, body) {
     return { id: order.id };
   }
   if (area === 'tools') return get ? { tools: s.tools } : save(s.tools);
+  if (area === 'replies') {
+    if (body?.on) Object.assign(s.replies.on, body.on);
+    if (body?.lang) (s.replies.texts[body.lang] ||= {})[body.kind] = body.text;
+    return s.replies;
+  }
   if (area === 'order-mail') return { address: 'zamowienia-przyklad@example.com', code: null, link: null, last: s.today + 'T08:15:00Z' };
   if (area === 'purchases') {
     for (const { item, stock_id } of body?.links || []) {

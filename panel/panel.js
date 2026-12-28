@@ -8,13 +8,6 @@ const SIZES = ['Małe auto', 'Sedan / kombi', 'SUV / van', 'Bus / ciężarówka'
 const CONDS = ['zadbane', 'normalne', 'mocno zużyte'];
 const DAYTIMES = { morning: 'rano', afternoon: 'po południu' };
 const LANGS = { de: 'niemiecki', pl: 'polski', en: 'angielski' };
-// "am 02.01.2027", or "vom 26.03.2027 bis 29.03.2027" when the car stays longer
-const span = (b, from, to, on) => (b.days > 1 ? `${from} ${day(b.date)} ${to} ${day(lastDay(b.date, b.days))}` : `${on} ${day(b.date)}`.trim());
-const CONFIRM = {
-  de: b => `Hallo ${b.name}, Ihr Termin ${span(b, 'vom', 'bis', 'am')} für ${b.car} ist bestätigt. Die genaue Adresse und Uhrzeit schicke ich Ihnen hier. Viele Grüße, Piotr`,
-  pl: b => `Cześć ${b.name}, potwierdzam termin ${span(b, 'od', 'do', '')} dla ${b.car}. Dokładny adres i godzinę wyślę tutaj. Pozdrawiam, Piotr`,
-  en: b => `Hi ${b.name}, your appointment ${span(b, 'from', 'to', 'on')} for ${b.car} is confirmed. I will send the exact address and time here. Best regards, Piotr`
-};
 const day = d => d.split('-').reverse().join('.');
 const longDay = d => new Intl.DateTimeFormat('pl', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
 
@@ -33,6 +26,7 @@ async function api(path, method = 'GET', body) {
     no_tax_number: 'Wpisz najpierw Steuernummer: Ustawienia, Dane do rachunku.', no_price: 'Wpisz najpierw cenę każdej usługi w zleceniu.',
     no_address: 'Powyżej 250 € rachunek musi mieć adres klienta. Uzupełnij go w zakładce Klienci.',
     bad_ical: 'To nie jest tajny adres iCal. Powinien zaczynać się od https://calendar.google.com/calendar/ical/ i kończyć na basic.ics.', ical_failed: 'Google nie odpowiedział pod tym adresem. Sprawdź, czy skopiowałeś go w całości.',
+    bad_mail_key: 'To nie jest klucz Resend. Powinien zaczynać się od re_.', mail_failed: 'Próbny mail nie wyszedł. Sprawdź, czy skopiowałeś cały klucz i czy domena w Resend jest zatwierdzona.',
     bad_link: 'Link musi zaczynać się od https://.', signed: 'Ta część jest już podpisana i nie da się jej zmienić.', example: 'W przykładach to nie działa. Wypróbuj to na prawdziwym wpisie.', files_full: 'Nie można dodać pliku. Limit to 20 plików na jeden wpis.', too_large: 'Ten plik jest za duży.', photos_closed: 'Nie można dodać zdjęcia. Limit to 16 zdjęć, a po podpisaniu nie dodasz nowych.',
     has_jobs: 'Ten klient ma zlecenia, dlatego nie można go usunąć.', has_invoice: 'Do tego zlecenia jest rachunek, dlatego nie można go usunąć.', too_many: 'Za dużo prób. Odczekaj minutę.'
   }[data.error] || 'Coś poszło nie tak. Spróbuj ponownie.');
@@ -112,22 +106,25 @@ const callLink = phone => el('a', { className: 'secondary', textContent: 'Zadzwo
 const waNumber = phone => { const n = phone.replace(/[^\d+]/g, ''); return n.startsWith('+') ? n.slice(1) : n.startsWith('00') ? n.slice(2) : n.replace(/^0/, '49'); };
 
 const bookingState = (b, today) => ({ new: ['Do potwierdzenia', 'wait'], confirmed: lastDay(b.date, b.days) < today ? ['Do zamknięcia', 'wait'] : ['Potwierdzone', 'plan'], done: ['Zrobione', 'good'], cancelled: ['Odwołane', 'off'] }[b.status]);
+const mailResult = mail => (mail === 'sent' ? 'Klient dostał maila.' : (mail === 'failed' ? 'Mail do klienta nie wyszedł. ' : '') + 'Napisz do klienta przyciskiem WhatsApp, wiadomość jest gotowa.');
+const MAILED = { received: 'zapytanie przyjęte', confirmed: 'termin potwierdzony', cancelled: 'termin odwołany' };
 function card(b, today) {
   const change = (label, cls, status, after) => el('button', { className: cls, textContent: label, onclick: e => run(e.target, async () => {
-    await api('admin/bookings/' + b.id, 'PATCH', { status });
+    if (status === 'cancelled' && !confirm('Odwołać ten termin?' + (b.email ? ' Jeśli automatyczne maile są włączone, klient od razu dostanie wiadomość.' : ''))) return;
+    const { mail } = await api('admin/bookings/' + b.id, 'PATCH', { status });
     await loadBookings();
-    if (after) after();
+    if (after) after(mail);
   }) });
   const actions = [];
-  if (b.status === 'new') actions.push(change('Potwierdź', 'primary', 'confirmed', () => say(`Termin ${day(b.date)} potwierdzony. Napisz teraz do klienta przyciskiem WhatsApp.`)));
+  if (b.status === 'new') actions.push(change('Potwierdź', 'primary', 'confirmed', mail => say(`Termin ${day(b.date)} potwierdzony. ${mailResult(mail)}`)));
   if (b.status === 'confirmed') actions.push(el('button', { className: 'primary', textContent: b.job_id ? 'Otwórz zlecenie' : 'Utwórz zlecenie', onclick: e => run(e.target, async () => {
     const { id } = await api('admin/jobs', 'POST', { booking_id: b.id });
     await openTab('jobs');
     openJob(id);
   }) }));
-  actions.push(waLink(b.phone, b.status === 'confirmed' ? (CONFIRM[b.lang] || CONFIRM.de)(b) : ''), callLink(b.phone));
+  actions.push(waLink(b.phone, b.reply), callLink(b.phone));
   if (b.status === 'confirmed' && !b.job_id) actions.push(change('Zrobione', 'quiet', 'done'));
-  if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'quiet', 'cancelled'));
+  if (b.status === 'new' || b.status === 'confirmed') actions.push(change('Odwołaj', 'quiet', 'cancelled', mail => say(`Termin ${day(b.date)} odwołany. ${mailResult(mail)}`)));
   if (b.status === 'cancelled') actions.push(change('Przywróć', 'secondary', 'new'));
   return el('article', {},
     el('header', {}, badge(bookingState(b, today)), el('span', { className: 'price', textContent: b.price_low ? (b.price_low === b.price_high ? `${b.price_low} €` : `${b.price_low}–${b.price_high} €`) : 'do wyceny' })),
@@ -135,6 +132,7 @@ function card(b, today) {
     el('p', { className: 'when', textContent: daySpan(b.date, b.days) + (DAYTIMES[b.daytime] ? ', ' + DAYTIMES[b.daytime] : '') }),
     el('p', { textContent: [SERVICES[b.service] || b.service, SIZES[b.size], CONDS[b.cond]].join(', ') }),
     el('p', { className: 'meta', textContent: [b.name, b.phone, b.email, 'język: ' + (LANGS[b.lang] || b.lang)].filter(Boolean).join(' · ') }),
+    b.mailed ? el('p', { className: 'meta', textContent: 'Wysłane maile: ' + b.mailed.split(',').map(k => MAILED[k]).join(', ') }) : null,
     b.note ? el('p', { className: 'note', textContent: b.note }) : null,
     el('div', { className: 'actions' }, ...actions));
 }
@@ -149,6 +147,47 @@ async function loadBookings() {
     ...group('Do zamknięcia', pick('confirmed').filter(b => b.date < today)),
     ...(old.length ? [el('details', {}, el('summary', { textContent: `Zakończone i odwołane (${old.length})` }), ...old.map(b => card(b, today)))] : []));
 }
+
+/* Automatic answers */
+let replies = null;
+const replyParts = () => [$('reply-lang').value, $('reply-kind').value];
+function showReplyText() {
+  const [lang, kind] = replyParts();
+  $('reply-text').value = replies.texts[lang]?.[kind] || replies.standard[lang][kind];
+}
+async function loadReplies() {
+  replies = await api('admin/replies');
+  $('reply-state').textContent = replies.ready ? 'Włączone. Klient, który podał e-mail, dostaje odpowiedź sam.' : 'Maile jeszcze nie są włączone. Te same teksty czekają już gotowe pod przyciskiem WhatsApp w Rezerwacjach.';
+  $('reply-on').hidden = $('reply-test').hidden = $('reply-off').hidden = !replies.ready;
+  $('reply-key').hidden = replies.ready;
+  $('reply-on').querySelectorAll('input').forEach(i => { i.checked = replies.on[i.name]; });
+  showReplyText();
+}
+$('reply-lang').onchange = $('reply-kind').onchange = showReplyText;
+$('reply-on').onchange = e => run(null, async () => { await api('admin/replies', 'PUT', { on: { [e.target.name]: e.target.checked } }); say('Zapisane.'); });
+const saveReply = text => async () => {
+  const [lang, kind] = replyParts();
+  await api('admin/replies', 'PUT', { lang, kind, text });
+  await loadReplies();
+  say('Tekst zapisany.');
+};
+$('reply-form').onsubmit = e => { e.preventDefault(); run(e.submitter, saveReply($('reply-text').value)); };
+$('reply-reset').onclick = e => { if (confirm('Przywrócić pierwotny tekst?')) run(e.target, saveReply('')); };
+$('reply-key').onsubmit = e => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('admin/replies/key', 'PUT', { key: $('reply-secret').value });
+    e.target.reset();
+    await loadReplies();
+    say('Włączone. Próbny mail jest w Twojej skrzynce.');
+  });
+};
+$('reply-test').onclick = e => run(e.target, async () => { await api('admin/replies/test', 'POST'); say('Próbny mail wysłany na Twój adres.'); });
+$('reply-off').onclick = e => run(e.target, async () => {
+  if (!confirm('Wyłączyć automatyczne maile do klientów?')) return;
+  await api('admin/replies/key', 'DELETE');
+  await loadReplies();
+});
 
 /* Calendar */
 const lastDay = (date, days) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days - 1); return d.toISOString().slice(0, 10); };
@@ -287,7 +326,7 @@ $('install-btn').onclick = async () => {
 showInstall();
 
 /* Views */
-const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings(), loadStorage(), loadOrderMail()]) };
+const loaders = { bookings: loadBookings, calendar: loadCalendar, settings: () => Promise.all([loadPush(), loadInvoiceSettings(), loadStorage(), loadOrderMail(), loadReplies()]) };
 let currentView = '';
 const reloadView = () => loaders[currentView]();
 // On a phone the views without a button of their own belong to "Więcej"
