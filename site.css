@@ -5,7 +5,7 @@ body { background: #fff; color: var(--ink); font: 400 17px/1.6 'Montserrat', san
 [hidden] { display: none !important; }
 a { color: inherit; }
 h1, h2, h3, h4 { font-weight: 600; line-height: 1.15; text-wrap: balance; }
-h1 { font-size: clamp(33px, 5.4vw, 62px); letter-spacing: -.025em; }
+h1 { font-size: clamp(33px, 4.2vw, 52px); letter-spacing: -.025em; }
 h2 { font-size: clamp(28px, 3.6vw, 42px); letter-spacing: -.02em; }
 h3 { font-size: 20px; }
 ul, ol { list-style: none; }
@@ -33,19 +33,26 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .langs a { display: grid; place-items: center; min-width: 40px; min-height: 44px; text-decoration: none; }
 .langs [aria-current] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
-.hero { overflow: hidden; background: var(--sand); }
-.hero-text { max-width: 1160px; margin: 0 auto; padding: 44px 24px 12px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 28px 56px; padding: 40px max(24px, calc(50vw - 556px)) 44px; background: var(--sand); }
 .hero h1 { max-width: 15em; }
 .hero p { max-width: 54ch; margin-top: 18px; font-size: 18px; }
-.compare { --x: 50%; position: relative; max-width: 1240px; margin: 0 auto; }
-.compare svg { display: block; width: 100%; height: clamp(230px, 31.6vw, 392px); }
-.compare .clean { position: absolute; top: 0; left: 0; clip-path: inset(0 0 0 var(--x)); }
-.line { position: absolute; top: 0; left: var(--x); width: 3px; height: clamp(230px, 31.6vw, 392px); margin-left: -1.5px; background: #fff; pointer-events: none; }
+.compare { --x: 50%; }
+.photos { position: relative; overflow: hidden; border-radius: 10px; }
+.photos img { display: block; width: 100%; height: auto; }
+.photos .clean { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--x)); }
+.line { position: absolute; inset: 0 auto 0 var(--x); width: 3px; margin-left: -1.5px; background: #fff; pointer-events: none; }
 .line::after { content: '‹ ›'; position: absolute; top: 50%; left: 50%; width: 52px; height: 52px; border-radius: 50%; background: #fff; font: 600 22px/48px 'Montserrat', sans-serif; text-align: center; transform: translate(-50%, -50%); box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
-.compare input { position: absolute; top: 0; left: 0; width: 100%; height: clamp(230px, 31.6vw, 392px); opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.photos input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .compare:focus-within:has(:focus-visible) .line::after { outline: 3px solid var(--gold); outline-offset: 3px; }
-.compare figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 64px 26px; font-size: 15px; font-weight: 600; }
+.compare figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 10px; font-size: 15px; font-weight: 600; }
 .compare small { font-size: 14px; font-weight: 400; color: var(--muted); text-align: center; }
+
+.work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 32px; }
+.work div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; overflow: hidden; border-radius: 10px; }
+.work span { position: relative; }
+.work img { display: block; width: 100%; height: auto; }
+.work b { position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: 4px; background: #fff; font-size: 14px; font-weight: 600; }
+.work figcaption { margin-top: 10px; font-size: 16px; color: var(--muted); }
 
 #pakete h3 { margin: 52px 0 4px; }
 .pack { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 12px 36px; padding: 26px 0; border-bottom: 1px solid var(--line); }
@@ -144,9 +151,9 @@ footer { background: var(--sand); }
   .menu { display: none; }
   .top { padding: 8px 12px 8px 20px; }
   .langs { margin-left: auto; }
-  .hero-text { padding: 26px 20px 4px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 26px 20px 24px; }
   .hero p { font-size: 17px; }
-  .compare figcaption { padding: 6px 20px 22px; }
+  .work { grid-template-columns: minmax(0, 1fr); }
   #calc { grid-template-columns: 1fr; gap: 0; }
   #calc fieldset { padding: 22px 18px; margin-bottom: 14px; }
   .summary { position: static; }

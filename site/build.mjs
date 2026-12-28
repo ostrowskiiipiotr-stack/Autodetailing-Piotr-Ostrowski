@@ -1,6 +1,5 @@
 // Writes index.html, pl/index.html, en/index.html and sitemap.xml. Run: npm run build
 import { mkdir, writeFile } from 'node:fs/promises';
-import car from './car.mjs';
 import { extras, groups, packages } from './packages.mjs';
 import texts from './texts.mjs';
 
@@ -63,11 +62,19 @@ ${alternates.map(([l, url]) => `<link rel="alternate" hreflang="${l}" href="${ur
 <div class="hero-text"><h1>${t.h1}</h1><p>${fill(t.lead, from).replace(/ €/g, '&nbsp;€')}</p>
 <div class="buttons"><a class="button" href="#termin">${t.book}</a><a class="button light" href="${wa}" target="_blank" rel="noopener">${t.wa}</a></div></div>
 <figure class="compare" id="compare">
-${car}
+<div class="photos">
+<img src="${up}photos/roof-before.webp" alt="${t.work.roof[0]}" width="1000" height="750" draggable="false">
+<img class="clean" src="${up}photos/roof-after.webp" alt="${t.work.roof[1]}" width="1000" height="750" draggable="false">
 <span class="line" aria-hidden="true"></span>
 <input type="range" min="0" max="100" value="50" aria-label="${t.slider}">
-<figcaption><span>${t.before}</span><small>${t.drawing}</small><span>${t.after}</span></figcaption>
+</div>
+<figcaption><span>${t.before}</span><small>${t.drag}</small><span>${t.after}</span></figcaption>
 </figure>
+</section>
+
+<section class="wrap" id="arbeit">
+<h2>${t.work.title}</h2><p class="lead">${t.work.lead}</p>
+<div class="work">${t.work.pairs.map(w => `<figure><div>${w.photos.map(([file, alt], i) => `<span><img src="${up}photos/${file}.webp" alt="${alt}" width="720" height="720" loading="lazy"><b>${i ? t.after : t.before}</b></span>`).join('')}</div><figcaption>${w.text}</figcaption></figure>`).join('\n')}</div>
 </section>
 
 <section id="pakete" class="wrap">
