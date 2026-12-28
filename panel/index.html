@@ -207,9 +207,9 @@
 <div id="box-recent"><h2>Ostatnie ważenia</h2><ul id="box-list" class="plain"></ul></div>
 <p class="hint">Zważ każdą używaną butelkę raz, po skończonej pracy. Zanim dolejesz, zapisz zużycie, a po dolaniu zważ ją jeszcze raz.</p></div>
 <div class="panel"><h2>Waga na półce</h2>
-<p id="box-text"></p><p id="box-last" class="meta" role="status"></p>
+<p id="box-text"></p><p id="box-last" class="meta" role="status"></p><p id="box-program" class="meta" role="status"></p>
 <div id="box-secret-row" hidden><p>Kod do wpisania w wadze. Zobaczysz go tylko teraz:</p><p id="box-secret" class="lead"></p></div>
-<div class="actions top-actions"><button id="box-assign" type="button" class="primary" hidden>Przypisz znacznik do butelki</button><button id="box-code" type="button" class="secondary">Połącz wagę</button><button id="box-off" type="button" class="quiet" hidden>Odłącz wagę</button></div></div>
+<div class="actions top-actions"><button id="box-update" type="button" class="primary" hidden>Zaktualizuj wagę</button><button id="box-assign" type="button" class="primary" hidden>Przypisz znacznik do butelki</button><button id="box-code" type="button" class="secondary">Połącz wagę</button><button id="box-off" type="button" class="quiet" hidden>Odłącz wagę</button></div></div>
 </section>
 <section id="stock" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Magazyn</h1><button id="stock-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj</button></header>
@@ -355,8 +355,17 @@
 <label>Ile pokazuje waga (g)<input id="weigh-value" inputmode="decimal" autocomplete="off" required></label>
 <label id="weigh-closed-row">Zamknięte, pełne opakowania obok<input id="weigh-closed" type="number" min="0" max="99" inputmode="numeric" value="0"></label>
 <p id="weigh-result" class="lead" role="status"></p>
-<div class="actions top-actions"><button type="button" id="weigh-undo" class="quiet">Cofnij ostatnie ważenie</button><button type="button" id="weigh-edit" class="quiet">Edytuj butelkę</button></div>
+<div class="actions top-actions"><button type="button" id="weigh-undo" class="quiet">Cofnij ostatnie ważenie</button><button type="button" id="weigh-mix" class="quiet">Zrób płyn</button><button type="button" id="weigh-edit" class="quiet">Edytuj butelkę</button></div>
 <div class="actions"><button type="submit" id="weigh-save" class="primary">Zapisz zużycie</button><button type="button" id="weigh-refill" class="secondary">Dolałem</button><button type="button" class="secondary" data-close>Zamknij</button></div>
+</form></dialog>
+<dialog id="mix-dialog" aria-labelledby="mix-title"><form class="fields" method="dialog">
+<h2 id="mix-title"></h2>
+<p id="mix-msg" class="msg" role="alert"></p>
+<p id="mix-info" class="meta"></p>
+<label>Ile płynu zrobić (ml)<input id="mix-ml" inputmode="decimal" autocomplete="off" required></label>
+<p id="mix-result" class="lead" role="status"></p>
+<p id="mix-hint" class="hint"></p>
+<div class="actions"><button type="submit" id="mix-send" class="primary">Wyślij do wagi</button><button type="button" class="secondary" data-close>Zamknij</button></div>
 </form></dialog>
 <dialog id="container-dialog" aria-labelledby="container-title"><form class="fields" method="dialog">
 <h2 id="container-title"></h2>

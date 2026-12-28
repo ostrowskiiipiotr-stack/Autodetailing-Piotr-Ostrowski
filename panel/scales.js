@@ -110,6 +110,9 @@ function showBox() {
   $('box-text').textContent = !scaleBox ? 'Gdy złożysz wagę, połącz ją tutaj z aplikacją.' : scaleBox.seen ? `Połączona. Ostatnio odezwała się ${moment(scaleBox.seen)}.` : 'Czeka na pierwsze połączenie. Wpisz kod w ustawieniach wagi.';
   $('box-last').textContent = last && BOX_STATUS[last.status] && (last.status !== 'unknown' || unknown) ? `Ostatnie ważenie, ${grams(last.grams)}: ${BOX_STATUS[last.status]}` : '';
   $('box-assign').hidden = !unknown;
+  const newer = scaleBox?.version && scaleBox.version < scaleBox.latest;
+  $('box-program').textContent = !scaleBox?.version ? '' : !newer ? `Program wagi: ${scaleBox.version}, najnowszy.` : scaleBox.update ? `Program ${scaleBox.latest} czeka na wagę. Zainstaluje się po jej włączeniu albo po najbliższym ważeniu. Nie wyłączaj jej wtedy przez dwie minuty.` : `Program wagi: ${scaleBox.version}. Jest nowszy: ${scaleBox.latest}.`;
+  $('box-update').hidden = !newer || scaleBox.update;
   $('box-code').textContent = scaleBox ? 'Nowy kod' : 'Połącz wagę';
   $('box-off').hidden = !scaleBox;
   $('box-recent').hidden = !recentWeighings.length;
@@ -124,6 +127,7 @@ $('box-code').onclick = e => run(e.target, async () => {
   $('box-secret').textContent = code.match(/.{4}/g).join(' ');
   $('box-secret-row').hidden = false;
 });
+$('box-update').onclick = e => run(e.target, async () => { await api('admin/scale/update', 'PUT', {}); await loadScales(); });
 $('box-off').onclick = e => run(e.target, async () => {
   if (!confirm('Odłączyć wagę? Zapisane ważenia zostaną.')) return;
   await api('admin/scale', 'DELETE');
@@ -151,6 +155,7 @@ function openWeigh(c) {
   $('weigh-refill').hidden = canister;
   $('weigh-save').textContent = canister ? 'Popraw stan' : 'Zapisz zużycie';
   $('weigh-undo').hidden = !c.last?.undo;
+  $('weigh-mix').hidden = canister || !c.water;
   say('', false, $('weigh-msg'));
   showWeighResult();
   if (!$('weigh-dialog').open) $('weigh-dialog').showModal();
@@ -188,6 +193,38 @@ $('weigh-undo').onclick = e => run(e.target, async () => {
   say('Ostatnie ważenie cofnięte.');
 }, $('weigh-msg'));
 $('weigh-edit').onclick = () => { $('weigh-dialog').close(); openContainer(weighed); };
+
+/* Mixing: the amounts for a bottle, and the scale leads through them */
+const mixtureFor = (ml, c) => { const part = ml / (1 + c.water); return { water: part * c.water, concentrate: part * c.density }; };
+function showMix() {
+  let ml;
+  try { ml = amountOf($('mix-ml').value); } catch { $('mix-result').textContent = $('mix-hint').textContent = ''; return; }
+  const c = weighed, { water, concentrate } = mixtureFor(ml, c);
+  $('mix-result').textContent = `${grams(water)} wody, potem ${grams(concentrate)} koncentratu.`;
+  $('mix-hint').textContent = [concentrate < 20 && 'Koncentratu jest mało. Odmierz go na małym blacie, jeśli pełna butelka waży mniej niż 1 kg, albo zrób więcej płynu.',
+    !scaleBox ? 'Waga na półce nie jest jeszcze połączona.' : !c.tag ? 'Przypisz do butelki znacznik, wtedy waga poprowadzi Cię krok po kroku.' : 'Po wysłaniu masz 30 minut, żeby postawić butelkę na wadze. Zacznij, gdy ekran pokaże „Dolej wodę”.'].filter(Boolean).join(' ');
+}
+$('mix-ml').oninput = showMix;
+$('weigh-mix').onclick = () => {
+  const c = weighed;
+  $('weigh-dialog').close();
+  $('mix-title').textContent = c.name;
+  $('mix-info').textContent = `${containerName(c)}. Rozcieńczenie zmienisz w „Edytuj butelkę”.`;
+  $('mix-ml').value = '500';
+  $('mix-send').hidden = !scaleBox || !c.tag;
+  say('', false, $('mix-msg'));
+  showMix();
+  $('mix-dialog').showModal();
+};
+$('mix-dialog').firstElementChild.onsubmit = e => {
+  e.preventDefault();
+  if ($('mix-send').hidden) return;
+  run(e.submitter, async () => {
+    await api('admin/scale/mix', 'PUT', { container_id: weighed.id, ml: amountOf($('mix-ml').value) });
+    $('mix-dialog').close();
+    say(`${weighed.name}: wysłane. Postaw butelkę na wadze.`);
+  }, $('mix-msg'));
+};
 
 /* A bottle or canister */
 function showKind() {

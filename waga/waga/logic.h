@@ -37,6 +37,13 @@ class Plate {
   bool ready() const { return zeroed && count == N; }
   double mean() const { double sum = 0; for (int i = 0; i < count; i++) sum += readings[i]; return count ? sum / count : 0; }
   float grams() const { return factor ? (mean() - zero) / factor : 0; }
+  // The last three readings only, for a display that has to keep up with pouring
+  float quick() const {
+    if (!factor || count < 3) return grams();
+    double sum = 0;
+    for (int i = 1; i <= 3; i++) sum += readings[(next + N - i) % N];
+    return (sum / 3 - zero) / factor;
+  }
   bool steady() const {
     if (!ready() || !factor) return false;
     int32_t low = readings[0], high = readings[0];
@@ -101,4 +108,65 @@ class Weigher {
   Plate &big, &small;
   bool waiting[2] = {}, warned[2] = {}, keep = false; // waiting: already weighed, until the plate is empty
   uint32_t loadedAt[2] = {}, since = 0;
+};
+
+enum class Pour { none, next, done, tooMuch, cancelled };
+
+// Leads through a mixture. Water comes first: that foams less, and acids must go into the water and not the other way round.
+// The concentrate is worked out from the water that is really in the bottle, so nobody has to pour to the gram.
+class Mixer {
+ public:
+  bool active = false, water = true; // water: that is what is poured now
+  bool begin(Plate &p, float waterGrams, float concentrateGrams, uint32_t now) {
+    if (waterGrams <= 0 || concentrateGrams <= 0) return false;
+    if (p.grams() + waterGrams + concentrateGrams > p.rules.limit) return false;
+    plate = &p;
+    share = concentrateGrams / waterGrams;
+    from = p.grams();
+    target = waterGrams;
+    poured = 0;
+    water = true;
+    corrected = false;
+    active = true;
+    touched = now;
+    return true;
+  }
+  void cancel() { active = false; }
+  bool standing() const { return plate->loaded(); }
+  bool fine() const { return &plate->rules == &SMALL; }
+  Plate &on() const { return *plate; }
+  float left() const { return target - (plate->quick() - from); }
+  Pour step(uint32_t now) {
+    if (!active) return Pour::none;
+    const float g = plate->quick();
+    if (fabsf(g - seen) > plate->rules.spread) { seen = g; touched = now; }
+    if (now - touched > 600000) { active = false; return Pour::cancelled; }
+    if (!plate->loaded() || !plate->steady()) return Pour::none; // Taken off to shake it, or still pouring
+    const float in = plate->grams() - from, slack = plate->rules.spread / 3;
+    if (in < target - fmaxf(slack, target * (water && !corrected ? 0.005f : 0.03f))) return Pour::none;
+    from = plate->grams();
+    touched = now;
+    if (water) {
+      poured += in;
+      if (corrected) { active = false; return Pour::done; }
+      water = false;
+      target = poured * share;
+      return Pour::next;
+    }
+    // Too much concentrate can only be put right with more water
+    const float more = in / share - poured;
+    if (more > poured * 0.05f && in - target > plate->rules.spread * 0.7f && plate->grams() + more < plate->rules.limit) {
+      water = corrected = true;
+      target = more;
+      return Pour::tooMuch;
+    }
+    active = false;
+    return Pour::done;
+  }
+
+ private:
+  Plate *plate = nullptr;
+  float share = 0, from = 0, target = 0, poured = 0, seen = 0;
+  bool corrected = false;
+  uint32_t touched = 0;
 };

@@ -4,15 +4,18 @@
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 #include <Preferences.h>
+#include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <Wire.h>
 #include <U8g2lib.h>
+#include <esp_ota_ops.h>
 #include "logic.h"
 #include "pn532.h"
 #include "screen.h"
 
-const char SERVER[] = "https://piotr-ostrowski-autodetailing.de/api/scale";
+const int VERSION = 1; // One more for every release, see release.sh
+const char SERVER[] = "https://piotr-ostrowski-autodetailing.de/api/scale", PROGRAM[] = "https://piotr-ostrowski-autodetailing.de/panel/waga.bin";
 const char SETUP_NAME[] = "Waga", SETUP_PASSWORD[] = "wagawaga"; // Only reachable while somebody holds the button for 5 seconds
 const int BIG_DT = 32, BIG_SCK = 33, SMALL_DT = 25, SMALL_SCK = 26, NFC_FROM = 16, NFC_TO = 17, BUZZER = 27, BUTTON = 13, SDA_PIN = 21, SCL_PIN = 22;
 
@@ -22,6 +25,7 @@ extern const uint8_t certsEnd[] asm("_binary_x509_crt_bundle_end");
 Preferences store;
 Plate big(BIG), small(SMALL);
 Weigher weigher(big, small);
+Mixer mixer;
 Pn532 nfc(Serial2);
 bool nfcWorks = false;
 String wifiName, wifiPassword, code;
@@ -41,6 +45,7 @@ Drawing drawing(oled.getU8g2());
 bool hasScreen = false, screenOn = false;
 bool finished = false; // What stands on the scale is done and only has to be taken away
 uint32_t messageUntil = 0, lastUse = 0;
+struct { uint32_t ms = 0; String title, a, b; } following; // A second message, right after the first
 String shown; // What the display shows now. Sending the same picture again would only cost time
 void startScreen() {
   Wire.begin(SDA_PIN, SCL_PIN);
@@ -59,10 +64,12 @@ void sendPicture(const String &what) {
 void say(uint32_t ms, const char *title, const char *a = "", const char *b = "") {
   messageUntil = lastUse = millis();
   messageUntil += ms;
+  following.ms = 0;
   if (!hasScreen) return;
   drawing.lines(title, a, b);
   sendPicture("");
 }
+void thenSay(uint32_t ms, const String &title, const String &a, const String &b = "") { following.ms = ms; following.title = title; following.a = a; following.b = b; }
 void showNow() {
   static uint32_t next = 0;
   static bool wasLoaded[2] = {};
@@ -71,8 +78,19 @@ void showNow() {
   next = now + 250;
   const bool loaded[2] = { big.loaded(), small.loaded() };
   // A new bottle is more important than the last message
-  for (int i = 0; i < 2; i++) { if (loaded[i] && !wasLoaded[i]) { messageUntil = now; finished = false; } wasLoaded[i] = loaded[i]; }
+  for (int i = 0; i < 2; i++) { if (loaded[i] && !wasLoaded[i]) { messageUntil = now; following.ms = 0; finished = false; } wasLoaded[i] = loaded[i]; }
   if ((int32_t)(messageUntil - now) > 0) return;
+  if (following.ms) { const auto f = following; return say(f.ms, f.title.c_str(), f.a.c_str(), f.b.c_str()); }
+  if (mixer.active) {
+    lastUse = now;
+    if (!mixer.standing()) { if (shown != "back") { drawing.lines("Rozcieńczanie", "Postaw butelkę", "z powrotem"); sendPicture("back"); } return; }
+    const float left = mixer.left();
+    const char *text = left <= 0 ? "Stop" : mixer.water ? "Dolej wodę" : "Dolej koncentrat";
+    const String what = String(left, mixer.fine() ? 1 : 0) + text;
+    if (what == shown) return;
+    drawing.weight(fmaxf(left, 0), mixer.fine(), text);
+    return sendPicture(what);
+  }
   if (loaded[0] || loaded[1]) {
     const bool fine = loaded[1];
     const float g = (fine ? small : big).grams();
@@ -155,6 +173,42 @@ String valueOf(const String &answer, const char *key) {
   while (to < (int)answer.length() && (quoted ? answer[to] != '"' : answer[to] != ',' && answer[to] != '}')) to++;
   return answer.substring(from, to);
 }
+// The new program that the server offers. Installed when nothing stands on the scale.
+struct { int version = 0; size_t size = 0; String md5; } offer;
+void readOffer(const String &answer) {
+  const int version = valueOf(answer, "update").toInt();
+  if (version > VERSION) { offer.version = version; offer.size = valueOf(answer, "size").toInt(); offer.md5 = valueOf(answer, "md5"); }
+}
+void updateProgram() {
+  const auto o = offer;
+  offer.version = 0;
+  Serial.printf("Update to %d\n", o.version);
+  say(0, "Aktualizacja", "Nie wyłączaj", "wagi");
+  NetworkClientSecure client;
+  client.setCACertBundle(certsStart, certsEnd - certsStart);
+  client.setHandshakeTimeout(10);
+  HTTPClient http;
+  http.useHTTP10(true); // The plain file, never in chunks
+  http.setConnectTimeout(8000);
+  http.setTimeout(15000);
+  bool ok = false;
+  // The new program goes into the free half of the memory. The old one stays until the new one is complete and its checksum is right.
+  if (o.md5.length() == 32 && http.begin(client, String(PROGRAM) + "?v=" + o.version) && http.GET() == 200 && Update.begin(o.size)) {
+    Update.setMD5(o.md5.c_str());
+    ok = Update.writeStream(http.getStream()) == o.size && Update.end();
+    if (!ok) { Serial.println(Update.errorString()); Update.abort(); }
+  }
+  http.end();
+  if (ok) { say(0, "Gotowe", "Uruchamiam", "ponownie"); soundSaved(); delay(500); ESP.restart(); }
+  say(10000, "Aktualizacja", "nie udała się,", "waga działa dalej");
+  soundError();
+}
+// A new program has to reach the server once. Until then, switching off and on brings the old one back.
+extern "C" bool verifyRollbackLater() { return true; }
+void keepProgram() {
+  static bool kept = false;
+  if (!kept) { kept = true; esp_ota_mark_app_valid_cancel_rollback(); }
+}
 void report(const String &answer) {
   const String status = valueOf(answer, "status"), name = valueOf(answer, "name");
   if (status == "unknown") { say(8000, "Nowa naklejka", "Przypisz ją", "w aplikacji"); soundUnknown(); }
@@ -165,7 +219,14 @@ void report(const String &answer) {
     String text = status == "same" ? "Bez zmian" : status == "use" ? "Zużyto " : status == "refill" ? "Dolano " : "";
     if (status == "use" || status == "refill") { text += String(fabsf(change), weigher.onSmall ? 1 : 0) + " g"; text.replace(".", ","); }
     say(8000, "Zapisane", name.c_str(), text.c_str());
+    const String left = valueOf(answer, "left");
+    if (left.length()) thenSay(6000, valueOf(answer, "buy") == "true" ? "Zamów" : "W magazynie", name, "Zostało " + left);
     soundSaved();
+    const float water = valueOf(answer, "water").toFloat(), concentrate = valueOf(answer, "concentrate").toFloat();
+    if (water > 0 && concentrate > 0) {
+      if (mixer.begin(weigher.onSmall ? small : big, water, concentrate, millis())) say(2500, "Rozcieńczanie", name.c_str(), "Najpierw woda");
+      else { say(8000, "Za ciężkie", "Zrób mniej płynu"); soundError(); }
+    }
   }
 }
 void sayStored() { say(6000, "Brak internetu", "Zapisane w wadze,", "wyślę później"); soundStored(); }
@@ -180,6 +241,7 @@ void sendNext(bool fresh) {
   String answer;
   const int status = post(body, answer);
   nextTry = millis();
+  if (status == 200) { keepProgram(); readOffer(answer); }
   if (status == 200 || status == 400 || status == 409) {
     memmove(waiting, waiting + 1, --waitingCount * sizeof(Weight));
     if (fresh && !waitingCount) { if (status == 200) report(answer); else { say(8000, "Błąd", "Zważ jeszcze raz"); soundError(); } }
@@ -210,6 +272,7 @@ String plateForm(const char *key, const char *title, const Plate &p) {
 }
 void showPage(const String &message = "") {
   String page = F("<!doctype html><html lang=pl><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Waga</title><style>body{font:17px system-ui;max-width:30rem;margin:0 auto;padding:16px}input,button{box-sizing:border-box;width:100%;min-height:48px;font:inherit;margin:4px 0 12px;padding:8px}button{background:#111;color:#fff;border:0;border-radius:8px}.m{padding:12px;background:#eee}</style><h1>Ustawienia wagi</h1>");
+  page += "<p>Program " + String(VERSION) + "</p>";
   if (message.length()) page += "<p class=m>" + message + "</p>";
   page += "<p>Czytnik znaczników: <b>" + String(nfcWorks ? "działa" : "nie odpowiada, sprawdź przewody") + "</b></p>";
   page += plateForm("b", "Duży blat", big) + plateForm("s", "Mały blat", small);
@@ -277,6 +340,7 @@ void checkButton() {
   const uint32_t pressed = millis();
   while (!digitalRead(BUTTON)) { if (millis() - pressed > 5000) settings(); delay(10); }
   if (millis() - pressed < 40) return;
+  if (mixer.active) { mixer.cancel(); finished = true; say(3000, "Rozcieńczanie", "przerwane"); return note(1500, 80); }
   big.tare();
   small.tare();
   say(2000, "Wyzerowane");
@@ -312,6 +376,26 @@ void loop() {
   const auto due = [now](uint32_t at) { return (int32_t)(now - at) >= 0; };
   readCells();
   checkButton();
+  if (mixer.active) {
+    static bool stopped = false;
+    if (!mixer.standing() || mixer.left() > 0) stopped = false;
+    else if (!stopped) { stopped = true; note(2700, 60); }
+    switch (mixer.step(now)) {
+      case Pour::next: say(2000, "Teraz koncentrat"); soundTag(); break;
+      case Pour::tooMuch: say(3000, "Za mocne", "Dolej wody"); soundSmall(); break;
+      case Pour::done: // The full bottle is weighed for the panel, as any other one
+        weigher.grams = mixer.on().grams();
+        keepWeight();
+        sendNext(true);
+        thenSay(5000, "Gotowe", "Zakręć i zamieszaj");
+        break;
+      case Pour::cancelled: finished = true; say(4000, "Rozcieńczanie", "przerwane"); break;
+      case Pour::none: break;
+    }
+    showNow();
+    delay(1);
+    return;
+  }
   if (weigher.wantsTag() && due(nextScan)) {
     nextScan = now + 300;
     char uid[24];
@@ -328,6 +412,7 @@ void loop() {
     case Event::none: if (waitingCount && due(nextTry)) sendNext(false);
   }
   showNow();
+  if (offer.version && !waitingCount && !big.loaded() && !small.loaded() && WiFi.status() == WL_CONNECTED) updateProgram();
   if (WiFi.status() != WL_CONNECTED) {
     nextHello = now;
     // The hotspot of a phone comes and goes
@@ -335,7 +420,9 @@ void loop() {
   } else if (due(nextHello) && !big.loaded()) {
     nextHello = now + 3600000;
     String answer;
-    if (post("{\"hello\":true}", answer) == 401) soundError();
+    const int status = post("{\"hello\":true,\"version\":" + String(VERSION) + "}", answer);
+    if (status == 200) { keepProgram(); readOffer(answer); }
+    if (status == 401) soundError();
   }
   delay(1);
 }
