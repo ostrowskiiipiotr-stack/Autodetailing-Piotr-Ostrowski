@@ -122,4 +122,4 @@ export async function weekNotice(env) {
   return { title: 'Przegląd tygodnia', url: '/panel/#stock', body: `Zlecenia w tym tygodniu: ${n}.\n${names.length ? `Do kupienia (${names.length}): ${names.slice(0, 6).join(', ')}${more > 0 ? ` i jeszcze ${more}` : ''}` : 'Nic nie trzeba dokupić.'}` };
 }
 // Photos show the car and its number plate, so they are not kept longer than two years
-export const deleteOldPhotos = env => env.DB.prepare('DELETE FROM photos WHERE job_id IN (SELECT id FROM jobs WHERE date < ?)').bind(berlinDate(-730)).run();
+export const deleteOldPhotos = env => env.DB.batch(['DELETE FROM photos WHERE job_id IN', "DELETE FROM files WHERE owner = 'jobs' AND owner_id IN"].map(sql => env.DB.prepare(sql + ' (SELECT id FROM jobs WHERE date < ?)').bind(berlinDate(-730))));

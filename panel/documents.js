@@ -13,7 +13,7 @@ function openDetail(id) {
 }
 async function loadDetail() {
   if (!detailId) return openTab('jobs');
-  const [d, s] = await Promise.all([api('admin/job/' + detailId), api('admin/stock'), loadJobs()]);
+  const [d, s] = await Promise.all([api('admin/job/' + detailId), api('admin/stock'), loadJobs(), loadFiles('jobs')]);
   detail = d;
   tax = d.tax;
   stock = s.stock;
@@ -24,6 +24,7 @@ async function loadDetail() {
   $('detail-hours').value = j.hours ? plain(j.hours) : '';
   $('detail-hall').value = plain(j.hall / 100);
   $('detail-other').value = j.other ? plain(j.other / 100) : '';
+  showFiles($('job-files'), 'jobs', detailId, true);
   showProfit();
   showUse();
   $('protocol').replaceChildren(partView('arrival'), partView('handover'));
@@ -37,7 +38,7 @@ function showInfo(j) {
   const c = detail.job, row = (text, value) => el('div', {}, el('dt', { textContent: text }), el('dd', { textContent: value }));
   $('detail-meta').prepend(badge(jobState(j, today)));
   $('detail-next').replaceChildren(...jobSteps(j));
-  $('job-info').replaceChildren(
+  $('job-facts').replaceChildren(
     el('div', { className: 'panel' }, el('h2', { textContent: 'Klient' }), el('p', {}, el('strong', { textContent: c.company || c.name })), c.company && c.name ? el('p', { textContent: c.name }) : null,
       ...[[c.street, c.city].filter(Boolean).join(', '), c.phone, c.email].filter(Boolean).map(textContent => el('p', { textContent })),
       c.phone ? el('div', { className: 'actions' }, waLink(c.phone), callLink(c.phone)) : null),
@@ -96,7 +97,7 @@ function partView(part) {
   const title = el('h3', { textContent: PART_TITLES[part] });
   if (part === 'handover' && !p.arrival_at) return el('article', {}, title, el('p', { className: 'meta', textContent: 'Najpierw podpiszcie przyjęcie auta.' }));
   const pictures = el('div', { className: 'photos' }, ...photos.map(f => el('div', {},
-    el('a', { href: '/api/admin/photos/' + f.id, target: '_blank' }, el('img', { src: '/api/admin/photos/' + f.id, alt: 'Zdjęcie auta', loading: 'lazy' })),
+    photoButton('/api/admin/photos/' + f.id),
     signed ? null : el('button', { className: 'danger', textContent: 'Usuń', onclick: e => run(e.target, async () => {
       if (!confirm('Usunąć to zdjęcie na stałe?')) return;
       await keepPart(part);
@@ -137,10 +138,10 @@ function partView(part) {
 const readPart = part => Object.fromEntries([...$('part-' + part).querySelectorAll('[name]')].map(i => [i.name, i.type === 'checkbox' ? i.checked : i.value]));
 const keepPart = part => api('admin/protocol/' + detailId, 'PUT', { part, data: readPart(part) });
 // A phone photo has several megabytes. This size still shows scratches and keeps the database small.
-async function smallPhoto(file) {
+async function smallPhoto(file, side = 1400) {
   let image;
   try { image = await createImageBitmap(file); } catch { throw new ApiError('Tego pliku nie da się otworzyć jako zdjęcia.'); }
-  const scale = Math.min(1, 1400 / Math.max(image.width, image.height)), canvas = el('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+  const scale = Math.min(1, side / Math.max(image.width, image.height)), canvas = el('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
   return canvas.toDataURL('image/jpeg', 0.72).split(',')[1];

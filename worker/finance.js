@@ -13,7 +13,7 @@ export const addStock = (env, id, n) => env.DB.prepare('UPDATE stock SET qty = M
 // Share of the profit to put aside for income tax. An estimate: the real tax also depends on the salary.
 export const taxPercent = env => getSetting(env, 'tax', 30);
 
-async function saveCost(env, id, body) {
+export async function saveCost(env, id, body) {
   const c = { date: body.date, category: body.category, text: text(body.text, 200), amount: body.amount, stock: body.stock_id || null, qty: body.stock_id ? body.stock_qty : null };
   if (!isDate(c.date) || !CATEGORIES.includes(c.category) || !c.text || !Number.isInteger(c.amount) || c.amount < 1 || c.amount > 100000000 || (c.stock && (!amount(c.qty) || !c.qty))) throw invalid();
   if (c.stock && !(await env.DB.prepare('SELECT id FROM stock WHERE id = ?').bind(String(c.stock)).first())) throw invalid();
@@ -43,7 +43,7 @@ async function finance(env, year) {
   const from = year + '-01-01', to = year + '-12-31';
   const [income, costs, open, first] = await env.DB.batch([
     env.DB.prepare("SELECT id, number, paid_at AS date, paid_how, total, data FROM invoices WHERE kind = 'invoice' AND cancelled_by IS NULL AND paid_at BETWEEN ? AND ? ORDER BY paid_at, seq").bind(from, to),
-    env.DB.prepare('SELECT * FROM costs WHERE date BETWEEN ? AND ? ORDER BY date DESC, created_at DESC').bind(from, to),
+    env.DB.prepare('SELECT c.*, p.id AS purchase_id FROM costs c LEFT JOIN purchases p ON p.cost_id = c.id WHERE c.date BETWEEN ? AND ? ORDER BY c.date DESC, c.created_at DESC').bind(from, to),
     env.DB.prepare("SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS n FROM invoices WHERE kind = 'invoice' AND cancelled_by IS NULL AND paid_at IS NULL"),
     env.DB.prepare("SELECT MIN(d) AS d FROM (SELECT MIN(date) AS d FROM costs UNION ALL SELECT MIN(paid_at) FROM invoices)")
   ]);

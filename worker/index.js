@@ -3,6 +3,7 @@ import { availability, calendarRoute, googleBroken, stillFree } from './calendar
 import { deleteOldPhotos, documentsRoute, eveningNotice, weekNotice } from './documents.js';
 import { financeRoute } from './finance.js';
 import { jobsRoute } from './jobs.js';
+import { purchasesRoute } from './purchases.js';
 import { isPushEndpoint, notifyOwner, readNotice, retryNotice, vapidPublicKey } from './push.js';
 import { cleanStats, countBooking, countVisit, readStats } from './stats.js';
 import { HttpError, json, berlinDate, getSetting, isDate } from './util.js';
@@ -86,6 +87,7 @@ async function adminRoute(path, request, env, body) {
   if (/^(clients|jobs|invoices|invoice-settings)(\/|$)/.test(path)) return jobsRoute(path, method, env, body);
   if (/^(finance|tax|costs|stock)(\/|$)/.test(path)) return financeRoute(path, method, env, body);
   if (/^(job|job-costs|use|protocol|photos|warranty)(\/|$)/.test(path)) return documentsRoute(path, method, env, body);
+  if (/^(files|file|tools|purchases)(\/|$)/.test(path)) return purchasesRoute(path, method, env, body);
   if (path.startsWith('stats/') && method === 'GET') return readStats(env, Number(path.slice(6)));
   throw new HttpError(404, 'not_found');
 }
@@ -95,7 +97,7 @@ async function api(request, env, ctx) {
   let body = {};
   if (request.method !== 'GET') {
     if (request.headers.get('origin') !== url.origin) throw new HttpError(403, 'origin');
-    if (Number(request.headers.get('content-length')) > (path === 'admin/photos' ? 1500000 : path.startsWith('admin/protocol/') ? 90000 : 20000)) throw new HttpError(413, 'too_large');
+    if (Number(request.headers.get('content-length')) > (path === 'admin/files' ? 1990000 : path === 'admin/photos' ? 1500000 : path.startsWith('admin/protocol/') ? 90000 : 20000)) throw new HttpError(413, 'too_large');
     body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') throw new HttpError(400, 'invalid');
   }

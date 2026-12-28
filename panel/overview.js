@@ -18,14 +18,14 @@ const emptyRow = textContent => el('li', { className: 'empty', textContent });
 
 /* Start */
 async function loadHome() {
-  const [{ bookings }, list, { stock: products }, { taxNumber }] = await Promise.all([api('admin/bookings'), api('admin/jobs'), api('admin/stock'), api('admin/invoice-settings')]);
+  const [{ bookings }, list, { stock: products }, { taxNumber }, bought] = await Promise.all([api('admin/bookings'), api('admin/jobs'), api('admin/stock'), api('admin/invoice-settings'), api('admin/purchases')]);
   const finances = await api('admin/finance/' + list.today.slice(0, 4));
   ({ jobs, today, tax } = list);
   $('home-date').textContent = capital(longDay(today));
 
   const open = bookings.filter(b => !b.job_id), waiting = open.filter(b => b.status === 'new'), past = open.filter(b => b.status === 'confirmed' && lastDay(b.date, b.days) < today);
-  const late = jobs.filter(j => j.status === 'planned' && lastDay(j.date, j.days) < today), unbilled = jobs.filter(j => j.status === 'done' && !j.invoice_id), buy = products.filter(toBuy);
-  const names = rows => rows.slice(0, 3).map(r => r.car || r.name).join(', ') + (rows.length > 3 ? ` i ${rows.length - 3} więcej` : '');
+  const late = jobs.filter(j => j.status === 'planned' && lastDay(j.date, j.days) < today), unbilled = jobs.filter(j => j.status === 'done' && !j.invoice_id), buy = products.filter(toBuy), onTheWay = bought.purchases.filter(p => p.kind === 'order' && !p.delivered);
+  const names = rows => rows.slice(0, 3).map(r => r.car || r.name || r.shop).join(', ') + (rows.length > 3 ? ` i ${rows.length - 3} więcej` : '');
   const task = (sign, title, text, n, action) => el('li', {}, el('button', { onclick: action }, icon(sign), el('span', {}, title, el('small', { textContent: text })), n ? el('span', { className: 'count', textContent: n }) : null, icon('next')));
   const jobTask = (sign, title, rows) => (rows.length ? [task(sign, title, names(rows), rows.length, () => (rows.length === 1 ? openDetail(rows[0].id) : openTab('jobs')))] : []);
   const tasks = [
@@ -35,6 +35,7 @@ async function loadHome() {
     ...jobTask('invoice', 'Wystaw rachunek', unbilled),
     ...(finances.open.n ? [task('money', 'Czekasz na zapłatę', euro(finances.open.total), finances.open.n, () => openTab('invoices'))] : []),
     ...(buy.length ? [task('box', 'Dokup do magazynu', names(buy), buy.length, () => openTab('stock'))] : []),
+    ...(onTheWay.length ? [task('cart', 'Zamówienia w drodze', names(onTheWay), onTheWay.length, () => { purchaseKind = 'order'; openTab('purchases'); })] : []),
     ...(taxNumber ? [] : [task('settings', 'Uzupełnij dane do rachunku', 'Bez Steuernummer nie wystawisz rachunku', 0, () => openTab('settings'))])
   ];
   $('todo').replaceChildren(...(tasks.length ? tasks : [emptyRow('Wszystko zrobione. Nic na Ciebie nie czeka.')]));

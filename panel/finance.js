@@ -10,7 +10,7 @@ let stock = [], money = null, year = new Date().getFullYear();
 
 /* Money */
 async function loadFinance() {
-  money = await api('admin/finance/' + year);
+  [money, { purchases }] = await Promise.all([api('admin/finance/' + year), api('admin/purchases'), loadFiles('costs', 'purchases')]);
   const { income, costs, open, years } = money, isum = total(income), csum = total(costs);
   tax = money.tax;
   $('tax').value = tax;
@@ -27,21 +27,25 @@ async function loadFinance() {
   const cats = Object.entries(CATEGORIES).map(([k, name]) => [name, total(costs.filter(c => c.category === k))]).filter(c => c[1]).sort((a, b) => b[1] - a[1]);
   $('cats').replaceChildren(...cats.map(([name, sum]) => el('li', {}, el('span', { textContent: name }), el('span', { className: 'price', textContent: euro(sum) }), el('i', { style: `width:${sum / csum * 100}%` }))));
   $('cats-panel').hidden = !cats.length;
-  $('cost-list').replaceChildren(...(costs.length ? costs.map(c => el('li', {}, el('button', { onclick: e => run(e.target, () => openCost(c)) },
+  $('cost-list').replaceChildren(...(costs.length ? costs.map(c => el('li', {}, el('button', { onclick: e => run(e.currentTarget, () => (c.purchase_id ? openPurchase(purchases.find(p => p.id === c.purchase_id)) : openCost(c))) },
+    c.purchase_id ? rowPhoto('purchases', c.purchase_id, 'cart') : rowPhoto('costs', c.id, 'money'),
     el('span', {}, c.text, el('small', { textContent: day(c.date) + ' · ' + CATEGORIES[c.category] })), el('span', { className: 'price', textContent: euro(c.amount) })))) : [el('li', { className: 'empty', textContent: 'Nie ma jeszcze kosztów w tym roku.' })]));
   $('export').hidden = !income.length && !costs.length;
 }
 $('tax-form').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await api('admin/tax', 'PUT', { percent: Number($('tax').value) }); await loadFinance(); say('Zapisane.'); }); };
 $('year').onchange = () => { year = Number($('year').value); run(null, loadFinance); };
-// A German spreadsheet file for the tax adviser. A leading ' keeps typed text from running as a formula.
-$('export').onclick = () => {
-  const cell = v => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`, num = c => (c / 100).toFixed(2).replace('.', ',');
-  const names = { supplies: 'Material', tools: 'Werkzeug und Geräte', car: 'Fahrzeug', rent: 'Miete und Strom', ads: 'Werbung', insurance: 'Versicherungen und Gebühren', other: 'Sonstiges' };
-  const rows = [...money.income.map(i => [i.date, 'Einnahme', i.number, i.client, i.paid_how === 'cash' ? 'bar' : 'Überweisung', num(i.total)]), ...money.costs.map(c => [c.date, 'Ausgabe', '', c.text, names[c.category], num(-c.amount)])]
-    .sort((a, b) => a[0].localeCompare(b[0])).map(([d, ...r]) => [cell(day(d)), ...r.slice(0, 4).map(cell), r[4]].join(';'));
-  const url = URL.createObjectURL(new Blob(['\ufeffDatum;Art;Rechnung;Text;Kategorie / Zahlung;Betrag EUR\r\n' + rows.join('\r\n')], { type: 'text/csv' }));
-  el('a', { href: url, download: `Einnahmen-Ausgaben-${year}.csv` }).click();
+// A German spreadsheet file. A leading ' keeps typed text from running as a formula.
+function saveCsv(name, titles, rows) {
+  const cell = v => (typeof v === 'number' ? v.toFixed(2).replace('.', ',') : `"${v.replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`);
+  const url = URL.createObjectURL(new Blob(['\ufeff' + [titles.join(';'), ...rows.map(r => r.map(cell).join(';'))].join('\r\n')], { type: 'text/csv' }));
+  el('a', { href: url, download: name }).click();
   setTimeout(URL.revokeObjectURL, 60000, url);
+}
+$('export').onclick = () => {
+  const names = { supplies: 'Material', tools: 'Werkzeug und Geräte', car: 'Fahrzeug', rent: 'Miete und Strom', ads: 'Werbung', insurance: 'Versicherungen und Gebühren', other: 'Sonstiges' };
+  const rows = [...money.income.map(i => [i.date, 'Einnahme', i.number, i.client, i.paid_how === 'cash' ? 'bar' : 'Überweisung', i.total / 100]), ...money.costs.map(c => [c.date, 'Ausgabe', '', c.text, names[c.category], -c.amount / 100])]
+    .sort((a, b) => a[0].localeCompare(b[0])).map(([d, ...r]) => [day(d), ...r]);
+  saveCsv(`Einnahmen-Ausgaben-${year}.csv`, ['Datum', 'Art', 'Rechnung', 'Text', 'Kategorie / Zahlung', 'Betrag EUR'], rows);
 };
 
 /* Costs */
@@ -61,6 +65,7 @@ async function openCost(cost, item) {
   $('cost-qty').value = c.stock_qty ? showAmount(c.stock_qty) : '';
   $('cost-qty').parentElement.hidden = !$('cost-stock').value;
   $('cost-delete').hidden = !cost;
+  showFiles($('cost-files'), 'costs', cost?.id);
   $('cost-dialog').showModal();
 }
 const berlinToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -70,7 +75,9 @@ $('cost-dialog').firstElementChild.onsubmit = e => {
   run(e.submitter, async () => {
     const body = { date: $('cost-date').value, category: $('cost-category').value, text: $('cost-text').value, amount: cents($('cost-amount').value), stock_id: $('cost-stock').value || null };
     if (body.stock_id) body.stock_qty = amountOf($('cost-qty').value);
-    await api('admin/costs' + (editedCost ? '/' + editedCost.id : ''), editedCost ? 'PUT' : 'POST', body);
+    const { id } = await api('admin/costs' + (editedCost ? '/' + editedCost.id : ''), editedCost ? 'PUT' : 'POST', body);
+    editedCost = { ...editedCost, id };
+    await saveFiles($('cost-files'), 'costs', id);
     $('cost-dialog').close();
     await reloadView();
     say('Koszt zapisany.');
@@ -92,8 +99,9 @@ function stockCard(s) {
   const step = s.unit === 'ml' ? 10 : s.unit === 'Stk' ? 1 : 0.5;
   const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
   const row = el('details', { className: 'product', open: openStockId === s.id },
-    el('summary', {}, el('span', {}, s.name, s.note ? el('small', { textContent: s.note }) : null),
+    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null),
       el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([s.qty ? 'Kończy się' : 'Brak', 'wait']) : null), icon('next')),
+    fileRow('stock', s.id),
     el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
       el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'quiet', textContent: 'Edytuj', onclick: () => openStock(s) })));
   row.ontoggle = () => { if (row.open) openStockId = s.id; else if (openStockId === s.id) openStockId = null; };
@@ -107,7 +115,7 @@ function showStock() {
     [el('p', { className: 'empty', textContent: stock.length ? 'Nie ma takiego produktu.' : 'Magazyn jest pusty. Dodaj środki, których używasz, a aplikacja pokaże, co się kończy.' })]));
 }
 async function loadStock() {
-  ({ stock } = await api('admin/stock'));
+  [{ stock }] = await Promise.all([api('admin/stock'), loadFiles('stock')]);
   showStock();
 }
 $('stock-search').oninput = showStock;
@@ -130,6 +138,7 @@ function openStock(s) {
   $('stock-remind').checked = !s || !!s.remind;
   $('stock-note').value = s ? s.note : '';
   $('stock-delete').hidden = !s;
+  showFiles($('stock-files'), 'stock', s?.id);
   $('stock-dialog').showModal();
 }
 const showPriceUnit = () => { $('stock-price-label').textContent = 'Cena € za 1 ' + unitName($('stock-unit').value); };
@@ -138,7 +147,9 @@ $('stock-new').onclick = () => openStock();
 $('stock-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), note: $('stock-note').value });
+    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), note: $('stock-note').value });
+    editedStock = { ...editedStock, id };
+    await saveFiles($('stock-files'), 'stock', id);
     $('stock-dialog').close();
     await loadStock();
   }, $('stock-msg'));
