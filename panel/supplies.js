@@ -28,7 +28,7 @@ function showOrder() {
   $('order-how').textContent = orderMail.last ? 'Zakup na stronie sklepu zapisze się sam. Po wysłaniu maila kliknij „Zamówione, zapisz”.' : 'Po zamówieniu kliknij „Zamówione, zapisz”.';
 }
 // The mail app opens with the finished text. The owner reads it and sends it himself.
-const orderText = () => ['Dzień dobry,', 'mam nadzieję, że wszystko u Państwa w porządku. Chciałbym złożyć kolejne zamówienie i bardzo proszę o przygotowanie:', stock.filter(packsToOrder).map((s, i) => `${i + 1}. ${s.name}${s.code ? `, nr ${s.code}` : ''}: ${packsToOrder(s)} szt.`).join('\n'),
+const orderText = () => ['Dzień dobry,', 'chciałbym złożyć kolejne zamówienie. Bardzo proszę o przygotowanie następujących produktów:', stock.filter(packsToOrder).map((s, i) => `${i + 1}. ${s.name}${s.code ? `, nr ${s.code}` : ''}: ${packsToOrder(s)} szt.`).join('\n'),
   'Będę wdzięczny za informację o łącznej kwocie z wysyłką do Niemiec oraz za link do płatności. Jeśli czegoś akurat nie ma albo polecają Państwo coś lepszego, chętnie skorzystam z podpowiedzi.', 'Bardzo dziękuję za Państwa pomoc, zawsze miłą i profesjonalną obsługę.', 'Pozdrawiam serdecznie\nPiotr Ostrowski\ntel. +49 176 4152 8287'].join('\n\n');
 $('order-write').onclick = () => {
   location.href = 'mailto:biuro@detailing-house.pl?subject=' + encodeURIComponent('Zamówienie, Piotr Ostrowski') + '&body=' + encodeURIComponent(orderText().replace(/\n/g, '\r\n'));
