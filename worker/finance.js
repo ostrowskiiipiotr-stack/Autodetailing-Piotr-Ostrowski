@@ -1,13 +1,14 @@
 // Stock, costs and profit for the owner's panel. Amounts are whole cents.
+import { readStock } from './supplies.js';
 import { HttpError, json, getSetting, putSetting, berlinDate, isDate } from './util.js';
 
 const CATEGORIES = ['supplies', 'tools', 'car', 'rent', 'ads', 'insurance', 'other'];
-const UNITS = ['Stk', 'L', 'ml', 'kg'];
+const UNITS = ['Stk', 'ml', 'g'];
 const now = () => new Date().toISOString();
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const amount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
+const amount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000000;
 const invalid = () => new HttpError(400, 'invalid');
-// Avoids 0.30000000000000004 after adding litres
+// Avoids 0.30000000000000004 after adding decimals
 export const addStock = (env, id, n) => env.DB.prepare('UPDATE stock SET qty = MAX(0, ROUND(qty + ?, 3)), updated_at = ? WHERE id = ?').bind(n, now(), id);
 
 // Share of the profit to put aside for income tax. An estimate: the real tax also depends on the salary.
@@ -75,18 +76,26 @@ export async function financeRoute(path, method, env, body) {
     }
   }
   if (area === 'stock') {
-    if (!id && method === 'GET') return json({ stock: (await env.DB.prepare('SELECT * FROM stock ORDER BY remind = 0 OR qty > min_qty, name COLLATE NOCASE').all()).results });
+    if (!id && method === 'GET') return json({ stock: await readStock(env) });
     if (id && action === 'use' && method === 'POST') {
       if (!amount(Math.abs(body.change))) throw invalid();
       await addStock(env, id, body.change).run();
       return json({ ok: true });
     }
-    if ((!id && method === 'POST') || (id && method === 'PUT')) {
-      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, now()];
-      if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3]) || typeof s[5] !== 'number' || !(s[5] >= 0 && s[5] <= 10000000)) throw invalid();
+    // Packages for the next order. null leaves it to the app.
+    if (id && action === 'buy' && method === 'POST') {
+      if (body.packs !== null && !(Number.isInteger(body.packs) && body.packs >= 0 && body.packs <= 99)) throw invalid();
+      await env.DB.prepare('UPDATE stock SET buy = ? WHERE id = ?').bind(body.packs, id).run();
+      return json({ ok: true });
+    }
+    if ((!id && method === 'POST') || (id && !action && method === 'PUT')) {
+      const link = text(body.link, 300);
+      if (link && !/^https:\/\/\S+$/.test(link)) throw new HttpError(400, 'bad_link');
+      const s = [text(body.name, 80), body.unit, body.qty, body.min_qty, text(body.note, 300), body.price ?? 0, body.remind === false ? 0 : 1, body.pack, link, now()];
+      if (!s[0] || !UNITS.includes(s[1]) || !amount(s[2]) || !amount(s[3]) || typeof s[5] !== 'number' || !(s[5] >= 0 && s[5] <= 10000000) || !amount(s[7]) || !s[7]) throw invalid();
       const key = id || crypto.randomUUID();
-      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
-      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
+      if (id) await env.DB.prepare('UPDATE stock SET name = ?, unit = ?, qty = ?, min_qty = ?, note = ?, price = ?, remind = ?, pack = ?, link = ?, updated_at = ? WHERE id = ?').bind(...s, key).run();
+      else await env.DB.prepare('INSERT INTO stock (name, unit, qty, min_qty, note, price, remind, pack, link, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...s, key, now()).run();
       return json({ id: key }, id ? 200 : 201);
     }
     if (id && method === 'DELETE') {

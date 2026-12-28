@@ -2,7 +2,7 @@
 /* Stock, costs and profit. Uses the helpers of panel.js and jobs.js. */
 const CATEGORIES = { supplies: 'Środki i materiały', tools: 'Narzędzia i sprzęt', car: 'Auto i paliwo', rent: 'Wynajem i prąd', ads: 'Reklama', insurance: 'Ubezpieczenia i opłaty', other: 'Inne' };
 const MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
-const amountOf = value => { const n = Number(value.trim().replace(',', '.')); if (!value.trim() || !Number.isFinite(n) || n < 0) throw new ApiError('Sprawdź ilość. Wpisz na przykład 2 albo 0,5.'); return n; };
+const amountOf = value => { const n = Number(value.replace(/\s/g, '').replace(',', '.')); if (!value.trim() || !Number.isFinite(n) || n < 0) throw new ApiError('Sprawdź ilość. Wpisz na przykład 2 albo 0,5.'); return n; };
 const showAmount = n => n.toLocaleString('pl', { maximumFractionDigits: 3 });
 const unitName = u => (u === 'Stk' ? 'szt.' : u);
 const total = list => list.reduce((n, i) => n + (i.amount ?? i.total), 0);
@@ -53,7 +53,7 @@ let editedCost = null;
 async function openCost(cost, item) {
   ({ stock } = await api('admin/stock'));
   editedCost = cost || null;
-  const c = cost || { date: berlinToday(), category: 'supplies', text: item ? item.name : '', amount: 0, stock_id: item?.id, stock_qty: item ? 1 : null };
+  const c = cost || { date: berlinToday(), category: 'supplies', text: item ? item.name : '', amount: 0, stock_id: item?.id, stock_qty: item ? item.pack : null };
   $('cost-title').textContent = cost ? 'Koszt' : item ? 'Zakup do magazynu' : 'Nowy koszt';
   say('', false, $('cost-msg'));
   $('cost-date').value = c.date;
@@ -69,7 +69,11 @@ async function openCost(cost, item) {
   $('cost-dialog').showModal();
 }
 const berlinToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
-$('cost-stock').onchange = () => { $('cost-qty').parentElement.hidden = !$('cost-stock').value; };
+$('cost-stock').onchange = () => {
+  const s = stock.find(i => i.id === $('cost-stock').value);
+  $('cost-qty').parentElement.hidden = !s;
+  $('cost-qty').value = s ? showAmount(s.pack) : '';
+};
 $('cost-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
@@ -92,17 +96,17 @@ $('cost-delete').onclick = e => run(e.target, async () => {
 $('cost-new').onclick = e => run(e.target, () => openCost());
 
 /* Stock */
-const toBuy = s => s.remind && s.qty <= s.min_qty;
 let openStockId = null;
 // A closed row shows what is there. A tap opens the buttons, so a long list stays short.
 function stockCard(s) {
-  const step = s.unit === 'ml' ? 10 : s.unit === 'Stk' ? 1 : 0.5;
+  const step = s.unit === 'Stk' ? 1 : 50;
   const change = (n, label) => el('button', { className: 'secondary', textContent: label, ariaLabel: `${s.name}: ${label}`, disabled: n < 0 && !s.qty, onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/use`, 'POST', { change: n }); await loadStock(); }) });
   const row = el('details', { className: 'product', open: openStockId === s.id },
-    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null),
-      el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([s.qty ? 'Kończy się' : 'Brak', 'wait']) : null), icon('next')),
+    el('summary', {}, filesOf('stock', s.id).length ? rowPhoto('stock', s.id, 'box') : null, el('span', { className: 'name' }, s.name, s.note ? el('small', { textContent: s.note }) : null, s.planned ? el('small', { textContent: `Zaplanowane zlecenia wezmą ${amountUnit(s.planned, s.unit)}` }) : null, s.coming ? el('small', { textContent: `W drodze ${amountUnit(s.coming, s.unit)}` }) : null),
+      el('span', { className: 'end' }, el('span', { className: 'price', textContent: `${showAmount(s.qty)} ${unitName(s.unit)}` }), toBuy(s) ? badge([!s.qty ? 'Brak' : stockLeft(s) < 0 ? 'Nie wystarczy' : 'Kończy się', 'wait']) : null), icon('next')),
     fileRow('stock', s.id),
     el('div', { className: 'actions' }, change(-step, '−' + showAmount(step)), change(step, '+' + showAmount(step)),
+      packsToOrder(s) ? null : el('button', { className: 'secondary', textContent: 'Do zamówienia', onclick: e => run(e.target, async () => { await api(`admin/stock/${s.id}/buy`, 'POST', { packs: 1 }); await loadStock(); say(`${s.name} jest na liście „Do zamówienia”.`); }) }),
       el('button', { className: 'secondary', textContent: 'Zakup', onclick: e => run(e.target, () => openCost(null, s)) }), el('button', { className: 'quiet', textContent: 'Edytuj', onclick: () => openStock(s) })));
   row.ontoggle = () => { if (row.open) openStockId = s.id; else if (openStockId === s.id) openStockId = null; };
   return row;
@@ -115,39 +119,42 @@ function showStock() {
     [el('p', { className: 'empty', textContent: stock.length ? 'Nie ma takiego produktu.' : 'Magazyn jest pusty. Dodaj środki, których używasz, a aplikacja pokaże, co się kończy.' })]));
 }
 async function loadStock() {
-  [{ stock }] = await Promise.all([api('admin/stock'), loadFiles('stock')]);
+  const [list, recipes] = await Promise.all([api('admin/stock'), api('admin/recipes'), loadFiles('stock')]);
+  ({ stock } = list);
   showStock();
+  showOrder();
+  showRecipes(recipes);
 }
 $('stock-search').oninput = showStock;
 let editedStock = null;
 // Keeps the exact price of a purchase, which the field shows rounded
 function readUnitPrice() {
-  const typed = $('stock-price').value.trim() ? cents($('stock-price').value) : 0;
-  return editedStock && editedStock.unit === $('stock-unit').value && Math.round(editedStock.price) === typed ? editedStock.price : typed;
+  const typed = $('stock-price').value.trim() ? cents($('stock-price').value) : 0, pack = amountOf($('stock-pack').value), old = editedStock;
+  return old?.id && old.unit === $('stock-unit').value && old.pack === pack && Math.round(old.price * pack) === typed ? old.price : typed / pack;
 }
 function openStock(s) {
   editedStock = s || null;
   $('stock-title').textContent = s ? 'Produkt' : 'Nowy produkt';
   say('', false, $('stock-msg'));
   $('stock-name').value = s ? s.name : '';
-  $('stock-unit').value = s ? s.unit : 'Stk';
+  $('stock-unit').value = s ? s.unit : 'ml';
+  $('stock-pack').value = s ? showAmount(s.pack).replace(/\s/g, '') : '';
+  $('stock-link').value = s ? s.link : '';
   $('stock-qty').value = s ? showAmount(s.qty).replace(/\s/g, '') : '';
-  $('stock-min').value = s ? showAmount(s.min_qty).replace(/\s/g, '') : '1';
-  $('stock-price').value = s?.price ? (s.price / 100).toFixed(2).replace('.', ',') : '';
-  showPriceUnit();
+  $('stock-min').value = s ? showAmount(s.min_qty).replace(/\s/g, '') : '';
+  $('stock-price').value = s?.price ? (s.price * s.pack / 100).toFixed(2).replace('.', ',') : '';
   $('stock-remind').checked = !s || !!s.remind;
   $('stock-note').value = s ? s.note : '';
   $('stock-delete').hidden = !s;
   showFiles($('stock-files'), 'stock', s?.id);
   $('stock-dialog').showModal();
 }
-const showPriceUnit = () => { $('stock-price-label').textContent = 'Cena € za 1 ' + unitName($('stock-unit').value); };
-$('stock-unit').onchange = showPriceUnit;
 $('stock-new').onclick = () => openStock();
 $('stock-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), note: $('stock-note').value });
+    if (!amountOf($('stock-pack').value)) throw new ApiError('Wpisz, ile mieści jedno opakowanie.');
+    const { id } = await api('admin/stock' + (editedStock ? '/' + editedStock.id : ''), editedStock ? 'PUT' : 'POST', { name: $('stock-name').value, unit: $('stock-unit').value, qty: amountOf($('stock-qty').value), min_qty: amountOf($('stock-min').value), remind: $('stock-remind').checked, price: readUnitPrice(), pack: amountOf($('stock-pack').value), link: $('stock-link').value.trim(), note: $('stock-note').value });
     editedStock = { ...editedStock, id };
     await saveFiles($('stock-files'), 'stock', id);
     $('stock-dialog').close();

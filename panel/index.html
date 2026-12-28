@@ -80,7 +80,8 @@
 </div>
 <div class="panel"><h2>Zużyta chemia</h2>
 <p id="use-empty" class="meta">Magazyn jest jeszcze pusty. Dodaj w nim produkty, a tutaj wybierzesz, co zużyłeś.</p>
-<ul id="use-list" class="plain"></ul>
+<p id="use-plan" class="meta"></p>
+<ul id="use-list" class="plain used"></ul>
 <form id="use-form" class="fields"><div class="trio">
 <label>Produkt<select id="use-stock" required></select></label>
 <label><span id="use-unit"></span><input id="use-qty" inputmode="decimal" required></label></div>
@@ -193,8 +194,22 @@
 </section>
 <section id="stock" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Magazyn</h1><button id="stock-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj</button></header>
+<div class="parts" role="group" aria-label="Części magazynu"><button data-show="stock-now" aria-pressed="true">Stan</button><button data-show="stock-order" aria-pressed="false">Do zamówienia<span id="order-count"></span></button><button data-show="stock-use" aria-pressed="false">Zużycie</button></div>
+<div id="stock-now">
 <label for="stock-search" class="sr">Szukaj produktu</label><input id="stock-search" type="search" placeholder="Szukaj produktu" hidden>
 <div id="stock-list"></div>
+</div>
+<div id="stock-order" hidden>
+<ul id="order-list" class="orders"></ul>
+<p id="order-sum" class="lead"></p>
+<div id="order-actions"><div class="actions"><button id="order-done" class="primary">Zamówione, zapisz</button><button id="order-copy" class="secondary">Kopiuj listę</button></div>
+<p class="hint">Dodaj produkty do koszyka w sklepie przyciskiem „Otwórz w sklepie”. Gdy zapłacisz, kliknij „Zamówione, zapisz”. Po dostawie zaznacz w zamówieniu „Dostarczone”, wtedy produkty dodadzą się do magazynu.</p></div>
+</div>
+<div id="stock-use" hidden>
+<p>Tyle zużywasz na jedno średnie auto. Gdy klikniesz w zleceniu „Zrobione”, aplikacja odejmie te ilości z magazynu.</p>
+<div id="recipe-list" class="panel rows"></div>
+<p class="hint">Małe auto liczy się jako 85%, SUV i van jako 125%, a bus jako 160% tych ilości. Wielkość auta wybierasz w zleceniu.</p>
+</div>
 </section>
 <section id="purchases" hidden>
 <header class="head"><button class="back" data-open="more" aria-label="Wróć"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h1>Zakupy</h1><button id="purchase-new" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Dodaj</button></header>
@@ -267,6 +282,7 @@
 <label>Godzina<input id="job-time" type="time"></label></div>
 <div class="trio"><label>Ile dni zajmie<input id="job-days" type="number" min="1" max="31" inputmode="numeric" required></label>
 <label class="check"><input id="job-half" type="checkbox">Tylko pół dnia</label></div>
+<label>Wielkość auta<select id="job-size"></select></label>
 <div class="trio"><label>Auto<input id="job-car" maxlength="80" required placeholder="Marka i model"></label>
 <label>Tablica<input id="job-plate" maxlength="20" autocapitalize="characters"></label></div>
 <fieldset><legend>Usługi (po niemiecku, trafią na rachunek)</legend><div id="job-items"></div>
@@ -304,13 +320,16 @@
 <h2 id="stock-title"></h2>
 <p id="stock-msg" class="msg" role="alert"></p>
 <label>Nazwa<input id="stock-name" maxlength="80" required placeholder="np. szampon, mikrofibry"></label>
-<label>Jednostka<select id="stock-unit"><option value="Stk">sztuki</option><option value="L">litry</option><option value="ml">mililitry</option><option value="kg">kilogramy</option></select></label>
+<label>Jednostka<select id="stock-unit"><option value="ml">mililitry</option><option value="g">gramy</option><option value="Stk">sztuki</option></select></label>
+<label>Ile mieści jedno opakowanie<input id="stock-pack" inputmode="decimal" required placeholder="np. 5000"></label>
+<p class="hint">1 litr to 1000 mililitrów. Przy sztukach wpisz, ile sztuk jest w paczce.</p>
 <label>Ile masz teraz<input id="stock-qty" inputmode="decimal" required></label>
 <label>Ostrzegaj, gdy zostanie<input id="stock-min" inputmode="decimal" required></label>
 <label class="check"><input id="stock-remind" type="checkbox">Przypominaj, żeby dokupić</label>
-<label><span id="stock-price-label"></span><input id="stock-price" inputmode="decimal" placeholder="0"></label>
+<label>Cena € za opakowanie<input id="stock-price" inputmode="decimal" placeholder="0"></label>
 <p class="hint">Z tej ceny liczy się koszt chemii w zleceniu. Zakup zmienia ją sam.</p>
-<label>Notatka (np. sklep, link)<input id="stock-note" maxlength="300"></label>
+<label>Link do sklepu<input id="stock-link" type="url" maxlength="300" placeholder="Bez linku aplikacja wyszuka po nazwie"></label>
+<label>Notatka<input id="stock-note" maxlength="300"></label>
 <div id="stock-files" class="files"></div>
 <div class="actions"><button type="submit" class="primary">Zapisz</button><button type="button" class="secondary" data-close>Zamknij</button><button type="button" id="stock-delete" class="danger">Usuń</button></div>
 </form></dialog>
@@ -318,6 +337,7 @@
 <h2 id="purchase-title"></h2>
 <p id="purchase-msg" class="msg" role="alert"></p>
 <label>Rodzaj<select id="purchase-kind"></select></label>
+<dl id="purchase-items" class="lines" hidden></dl>
 <div id="purchase-files" class="files"></div>
 <label>Sklep lub firma<input id="purchase-shop" maxlength="80" required></label>
 <label>Co kupiłeś lub zamówiłeś<input id="purchase-text" maxlength="200"></label>
@@ -325,6 +345,7 @@
 <label>Data<input id="purchase-date" type="date" required></label></div>
 <label>Numer rachunku lub zamówienia<input id="purchase-number" maxlength="60"></label>
 <label class="check"><input id="purchase-delivered" type="checkbox">Dostarczone</label>
+<p id="purchase-arrive" class="hint" hidden>Po zaznaczeniu i zapisaniu produkty z tego zamówienia dodadzą się do magazynu.</p>
 <label class="check"><input id="purchase-cost" type="checkbox">Policz jako koszt</label>
 <label>Rodzaj kosztu<select id="purchase-category"></select></label>
 <label>Notatka<textarea id="purchase-note" rows="2" maxlength="500"></textarea></label>
@@ -375,6 +396,7 @@
 <script src="/panel/doktexte.js"></script>
 <script src="/panel/documents.js"></script>
 <script src="/panel/purchases.js"></script>
+<script src="/panel/supplies.js"></script>
 <script src="/panel/overview.js"></script>
 </body>
 </html>

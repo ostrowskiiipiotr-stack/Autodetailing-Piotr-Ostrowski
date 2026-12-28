@@ -61,16 +61,21 @@ $('detail-costs').onsubmit = e => {
     say('Koszty zapisane.');
   });
 };
-// Litres and kilograms are typed as millilitres and grams, because a job needs only a little
-const smallUnit = u => ({ L: ['ml', 1000], kg: ['g', 1000] }[u] || [unitName(u), 1]);
 function showUse() {
-  $('use-list').replaceChildren(...detail.use.map(u => {
-    const [unit, factor] = smallUnit(u.unit);
-    return el('li', {}, el('span', { textContent: `${u.name}, ${showAmount(u.qty * factor)} ${unit}, ${euro(u.cost)}` }), el('button', { textContent: 'Usuń', ariaLabel: 'Usuń ' + u.name, onclick: e => run(e.target, async () => {
+  $('use-list').replaceChildren(...detail.use.map(u => el('li', {}, el('span', {}, u.name, el('small', { textContent: euro(u.cost) })),
+    el('label', {}, el('input', { value: showAmount(u.qty).replace(/\s/g, ''), inputMode: 'decimal', ariaLabel: `${u.name}, ilość`, onchange: e => run(e.target, async () => {
+      const qty = amountOf(e.target.value);
+      if (!qty) throw new ApiError('Wpisz ilość większą od zera albo usuń ten produkt.');
+      await api('admin/use/' + u.id, 'PUT', { qty });
+      await loadDetail();
+    }) }), unitName(u.unit)),
+    el('button', { textContent: 'Usuń', ariaLabel: 'Usuń ' + u.name, onclick: e => run(e.target, async () => {
       await api('admin/use/' + u.id, 'DELETE');
       await loadDetail();
-    }) }));
-  }));
+    }) }))));
+  const plan = detail.usual.filter(n => !detail.use.some(u => u.stock_id === n.stock_id));
+  $('use-plan').hidden = !plan.length;
+  $('use-plan').textContent = `Po kliknięciu „Zrobione” odejmie się z magazynu: ${plan.map(n => `${n.name} ${amountUnit(n.qty, n.unit)}`).join(', ')}. Potem możesz to poprawić.`;
   $('use-form').hidden = !stock.length;
   $('use-empty').hidden = !!stock.length;
   $('use-stock').replaceChildren(el('option', { value: '', textContent: 'Wybierz produkt' }), ...stock.map(s => el('option', { value: s.id, textContent: s.name + (s.qty ? '' : ' (brak)') })));
@@ -79,14 +84,13 @@ function showUse() {
 }
 function showUseUnit() {
   const s = stock.find(i => i.id === $('use-stock').value);
-  $('use-unit').textContent = s ? `Ile zużyłeś (${smallUnit(s.unit)[0]})` : 'Ile zużyłeś';
+  $('use-unit').textContent = s ? `Ile zużyłeś (${unitName(s.unit)})` : 'Ile zużyłeś';
 }
 $('use-stock').onchange = showUseUnit;
 $('use-form').onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const s = stock.find(i => i.id === $('use-stock').value);
-    await api('admin/use', 'POST', { job_id: detailId, stock_id: s.id, qty: amountOf($('use-qty').value) / smallUnit(s.unit)[1] });
+    await api('admin/use', 'POST', { job_id: detailId, stock_id: $('use-stock').value, qty: amountOf($('use-qty').value) });
     await loadDetail();
   });
 };

@@ -107,6 +107,7 @@ async function openJob(id) {
   $('job-date').value = j.date;
   $('job-days').value = j.days || 1;
   $('job-half').checked = j.share < 1;
+  $('job-size').replaceChildren(...SIZES.map((textContent, value) => el('option', { value, textContent, selected: value === (j.size ?? 1) })));
   $('job-time').value = j.time || '';
   $('job-car').value = j.car;
   $('job-plate').value = j.plate;
@@ -129,7 +130,7 @@ $('job-items').oninput = e => {
 $('job-dialog').firstElementChild.onsubmit = e => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const body = { client_id: $('job-client').value, date: $('job-date').value, days: Number($('job-days').value), share: $('job-half').checked ? 0.5 : 1, time: $('job-time').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
+    const body = { client_id: $('job-client').value, date: $('job-date').value, days: Number($('job-days').value), share: $('job-half').checked ? 0.5 : 1, size: Number($('job-size').value), time: $('job-time').value, car: $('job-car').value, plate: $('job-plate').value, note: $('job-note').value, items: readItems(), status: editedJob?.status || 'planned' };
     await api('admin/jobs' + (editedJob ? '/' + editedJob.id : ''), editedJob ? 'PUT' : 'POST', body);
     $('job-dialog').close();
     await reloadView();

@@ -118,6 +118,9 @@ function openPurchase(p) {
   $('purchase-cost').checked = !!v.category;
   $('purchase-category').replaceChildren(...Object.entries(CATEGORIES).map(([value, textContent]) => el('option', { value, textContent, selected: value === v.category })));
   $('purchase-delivered').checked = !!v.delivered;
+  $('purchase-items').hidden = !p?.items?.length;
+  $('purchase-items').replaceChildren(...(p?.items || []).map(i => el('div', {}, el('dt', { textContent: (i.packs > 1 ? i.packs + ' × ' : '') + i.name }), el('dd', { textContent: i.amount ? euro(i.amount) : i.unit ? amountUnit(i.qty, i.unit) : '' }))));
+  $('purchase-arrive').hidden = $('purchase-items').hidden;
   $('purchase-delete').hidden = !p;
   showFiles($('purchase-files'), 'purchases', p?.id);
   showPurchaseFields();

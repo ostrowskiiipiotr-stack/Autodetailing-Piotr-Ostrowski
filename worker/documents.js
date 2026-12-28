@@ -1,6 +1,7 @@
 // Everything that belongs to one job: material used, costs, handover protocol, photos and warranty card.
 import { HttpError, json, addDays, berlinDate, isDate, unb64url } from './util.js';
 import { addStock, taxPercent } from './finance.js';
+import { readStock, runsOut, usualForJob } from './supplies.js';
 
 const PHOTOS_PER_JOB = 16;
 const now = () => new Date().toISOString();
@@ -18,9 +19,10 @@ async function readJob(env, id) {
   ]);
   const j = job.results[0], p = protocol.results[0];
   if (!j) throw new HttpError(404, 'not_found');
+  const items = JSON.parse(j.items);
   return {
-    tax: await taxPercent(env),
-    job: { ...j, items: JSON.parse(j.items), warranty: JSON.parse(j.warranty || 'null') }, use: use.results, photos: photos.results, today: berlinDate(),
+    tax: await taxPercent(env), usual: j.used ? [] : await usualForJob(env, { ...j, items }),
+    job: { ...j, items, warranty: JSON.parse(j.warranty || 'null') }, use: use.results, photos: photos.results, today: berlinDate(),
     protocol: { arrival: JSON.parse(p?.arrival || '{}'), arrival_at: p?.arrival_at || null, handover: JSON.parse(p?.handover || '{}'), handover_at: p?.handover_at || null }
   };
 }
@@ -53,12 +55,21 @@ export async function documentsRoute(path, method, env, body) {
   }
   if (area === 'use' && !id && method === 'POST') {
     const s = await env.DB.prepare('SELECT * FROM stock WHERE id = ?').bind(String(body.stock_id)).first();
-    if (!s || typeof body.qty !== 'number' || !(body.qty > 0 && body.qty <= 10000)) throw invalid();
+    if (!s || typeof body.qty !== 'number' || !(body.qty > 0 && body.qty <= 1000000)) throw invalid();
     await env.DB.batch([
       env.DB.prepare('INSERT INTO job_use (id, created_at, job_id, stock_id, name, unit, qty, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), now(), String(body.job_id), s.id, s.name, s.unit, body.qty, Math.round(body.qty * s.price)),
       addStock(env, s.id, -body.qty)
     ]);
     return json({ ok: true }, 201);
+  }
+  if (area === 'use' && id && method === 'PUT') {
+    const u = await env.DB.prepare('SELECT u.*, s.price FROM job_use u LEFT JOIN stock s ON s.id = u.stock_id WHERE u.id = ?').bind(id).first();
+    if (!u) throw new HttpError(404, 'not_found');
+    if (typeof body.qty !== 'number' || !(body.qty > 0 && body.qty <= 1000000)) throw invalid();
+    // The price of that day stays, unless the row had none
+    await env.DB.batch([...(u.stock_id ? [addStock(env, u.stock_id, u.qty - body.qty)] : []),
+      env.DB.prepare('UPDATE job_use SET qty = ?, cost = ? WHERE id = ?').bind(body.qty, Math.round(body.qty * (u.cost ? u.cost / u.qty : u.price || 0)), id)]);
+    return json({ ok: true });
   }
   if (area === 'use' && id && method === 'DELETE') {
     const u = await env.DB.prepare('SELECT stock_id, qty FROM job_use WHERE id = ?').bind(id).first();
@@ -114,11 +125,8 @@ export async function eveningNotice(env, googleBroken) {
 }
 // Monday morning: the jobs of this week and what to buy. Always sent, so silence means that something is broken.
 export async function weekNotice(env) {
-  const [jobs, buy] = await env.DB.batch([
-    env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'planned' AND date BETWEEN ? AND ?").bind(berlinDate(), berlinDate(6)),
-    env.DB.prepare('SELECT name FROM stock WHERE remind = 1 AND qty <= min_qty ORDER BY name COLLATE NOCASE')
-  ]);
-  const n = jobs.results[0].n, names = buy.results.map(s => s.name), more = names.length - 6;
+  const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'planned' AND date BETWEEN ? AND ?").bind(berlinDate(), berlinDate(6)).first();
+  const names = (await readStock(env)).filter(runsOut).map(s => s.name), more = names.length - 6;
   return { title: 'Przegląd tygodnia', url: '/panel/#stock', body: `Zlecenia w tym tygodniu: ${n}.\n${names.length ? `Do kupienia (${names.length}): ${names.slice(0, 6).join(', ')}${more > 0 ? ` i jeszcze ${more}` : ''}` : 'Nic nie trzeba dokupić.'}` };
 }
 // Photos show the car and its number plate, so they are not kept longer than two years

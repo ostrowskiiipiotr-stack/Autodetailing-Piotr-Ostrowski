@@ -1,6 +1,7 @@
 // Register of tools, receipts and orders, and the photos and PDF files of every record. Amounts are whole cents.
 import { HttpError, json, isDate, unb64url } from './util.js';
 import { saveCost } from './finance.js';
+import { receiveOrder } from './supplies.js';
 
 // Tables whose records can have files
 const OWNERS = ['tools', 'purchases', 'stock', 'costs', 'jobs'];
@@ -43,6 +44,7 @@ async function savePurchase(env, id, body) {
   // The category says that the amount counts as a cost
   p.cost_id = body.category ? await saveCost(env, old.cost_id, { date: p.date, category: body.category, text: [p.shop, p.text].filter(Boolean).join(': '), amount: p.amount }) : null;
   const saved = await save(env, 'purchases', id, p);
+  if (id) await env.DB.batch(receiveOrder(env, id, !!p.delivered));
   if (old.cost_id && !p.cost_id) await env.DB.prepare('DELETE FROM costs WHERE id = ?').bind(old.cost_id).run();
   return saved;
 }
@@ -84,7 +86,14 @@ export async function purchasesRoute(path, method, env, body) {
     }
   }
   if (area === 'purchases') {
-    if (!id && method === 'GET') return json({ purchases: (await env.DB.prepare('SELECT p.*, c.category FROM purchases p LEFT JOIN costs c ON c.id = p.cost_id ORDER BY p.date DESC, p.created_at DESC').all()).results });
+    if (!id && method === 'GET') {
+      const [list, items] = await env.DB.batch([
+        env.DB.prepare('SELECT p.*, c.category FROM purchases p LEFT JOIN costs c ON c.id = p.cost_id ORDER BY p.date DESC, p.created_at DESC'),
+        env.DB.prepare('SELECT i.purchase_id, i.stock_id, i.name, i.packs, i.qty, i.amount, s.unit FROM order_items i LEFT JOIN stock s ON s.id = i.stock_id ORDER BY i.rowid')
+      ]);
+      const of = Map.groupBy(items.results, i => i.purchase_id);
+      return json({ purchases: list.results.map(p => ({ ...p, items: of.get(p.id) || [] })) });
+    }
     if ((!id && method === 'POST') || (id && method === 'PUT')) return savePurchase(env, id, body);
     if (id && method === 'DELETE') {
       await env.DB.batch([env.DB.prepare('DELETE FROM costs WHERE id = (SELECT cost_id FROM purchases WHERE id = ?)').bind(id), env.DB.prepare('DELETE FROM purchases WHERE id = ?').bind(id)]);

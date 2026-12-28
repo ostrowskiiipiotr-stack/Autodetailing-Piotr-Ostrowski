@@ -1,5 +1,6 @@
 // Clients, jobs and invoices for the owner's panel. Amounts are whole cents.
 import { taxPercent } from './finance.js';
+import { takeUsual } from './supplies.js';
 import { HttpError, json, berlinDate, getSetting, isDate, putSetting } from './util.js';
 
 // Item texts end up on the German invoice
@@ -46,28 +47,30 @@ async function jobFromBooking(env, bookingId) {
     client = crypto.randomUUID();
     steps.push(insertClient(env, client, { ...Object.fromEntries(Object.keys(CLIENT).map(k => [k, ''])), name: b.name, phone: b.phone, email: b.email }));
   }
-  steps.push(env.DB.prepare('INSERT INTO jobs (id, created_at, updated_at, client_id, booking_id, date, days, share, car, items, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, now(), now(), client, b.id, b.date, b.days, b.share, b.car, JSON.stringify([{ text: SERVICES[b.service], qty: 1, price: 0 }]), b.note));
+  steps.push(env.DB.prepare('INSERT INTO jobs (id, created_at, updated_at, client_id, booking_id, date, days, share, size, car, items, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, now(), now(), client, b.id, b.date, b.days, b.share, b.size, b.car, JSON.stringify([{ text: SERVICES[b.service], qty: 1, price: 0 }]), b.note));
   await env.DB.batch(steps);
   return id;
 }
 
 async function saveJob(env, id, body) {
-  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), days: Number.isInteger(body.days) && body.days >= 1 && body.days <= 31 ? body.days : 1, share: body.share > 0 && body.share < 1 ? body.share : 1, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned' };
+  const j = { client: text(body.client_id, 36), date: body.date, car: text(body.car, 80), plate: text(body.plate, 20), items: readItems(body.items), note: text(body.note, 1000), days: Number.isInteger(body.days) && body.days >= 1 && body.days <= 31 ? body.days : 1, share: body.share > 0 && body.share < 1 ? body.share : 1, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : '', status: body.status ?? 'planned', size: [0, 1, 2, 3].includes(body.size) ? body.size : 1 };
   if (!isDate(j.date) || !j.car || !['planned', 'done'].includes(j.status)) throw invalid();
   if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(j.client).first())) throw invalid();
-  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.days, j.days > 1 ? 1 : j.share, j.status, now()];
+  const values = [j.client, j.date, j.car, j.plate, JSON.stringify(j.items), j.note, j.time, j.days, j.days > 1 ? 1 : j.share, j.size, j.status, now()];
   if (!id) {
     id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, days, share, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
+    await env.DB.prepare('INSERT INTO jobs (client_id, date, car, plate, items, note, time, days, share, size, status, updated_at, id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...values, id, now()).run();
+    if (j.status === 'done') await takeUsual(env, id);
     return id;
   }
   const old = await env.DB.prepare('SELECT booking_id FROM jobs WHERE id = ?').bind(id).first();
   if (!old) throw new HttpError(404, 'not_found');
   await env.DB.batch([
-    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, days = ?, share = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
+    env.DB.prepare('UPDATE jobs SET client_id = ?, date = ?, car = ?, plate = ?, items = ?, note = ?, time = ?, days = ?, share = ?, size = ?, status = ?, updated_at = ? WHERE id = ?').bind(...values, id),
     env.DB.prepare("UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status IN ('confirmed', 'done')").bind(j.status === 'done' ? 'done' : 'confirmed', now(), old.booking_id)
   ]);
+  if (j.status === 'done') await takeUsual(env, id);
   return id;
 }
 
