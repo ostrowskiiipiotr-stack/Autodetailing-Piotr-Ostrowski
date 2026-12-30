@@ -8,7 +8,11 @@ const EVENTS = ['whatsapp', 'call', 'mail', 'instagram', 'calc', 'service'];
 const SERVICES = ['interior', 'exterior', 'full', 'ceramic', 'ceramicplus', 'onestep', 'twostage', 'multistage'];
 const SOURCES = [[/(^|\.)google\./, 'Google'], [/(^|\.)bing\.com$/, 'Bing'], [/(^|\.)instagram\.com$/, 'Instagram'], [/(^|\.)(facebook\.com|fb\.com)$/, 'Facebook'], [/(^|\.)tiktok\.com$/, 'TikTok'],
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'WhatsApp'], [/(^|\.)duckduckgo\.com$/, 'DuckDuckGo'], [/(^|\.)ecosia\.org$/, 'Ecosia']];
-const BOTS = /bot|crawl|spider|slurp|headless|lighthouse|preview|monitor|curl|wget|python|axios/i;
+const BOTS = /bot|crawl|spider|slurp|headless|lighthouse|preview|monitor|curl|wget|python|axios|externalhit|scan/i;
+// Networks of data centres. Programs that open the page from there call themselves ordinary browsers,
+// for example when Facebook checks a link that someone posted.
+const DATA_CENTRES = /facebook|meta platforms|google|amazon|\baws\b|microsoft|azure|oracle|digitalocean|linode|\bovh\b|hetzner|contabo|vultr|choopa|constant company|leaseweb|m247|datacamp|scaleway|alibaba|tencent|huawei cloud|censys|palo alto|hosting|datacent|data cent|\bcolo\b|server/i;
+const isProgram = (agent, network = '') => !agent || BOTS.test(agent) || DATA_CENTRES.test(network);
 
 const count = (env, date, kind, value = '') =>
   env.DB.prepare('INSERT INTO stats (date, kind, value, n) VALUES (?, ?, ?, 1) ON CONFLICT (date, kind, value) DO UPDATE SET n = n + 1').bind(date, kind, value);
@@ -31,7 +35,7 @@ const forgetVisitors = env => env.DB.batch([env.DB.prepare('DELETE FROM seen'), 
 
 export async function countVisit(request, env, body) {
   const ip = request.headers.get('cf-connecting-ip') || 'local', agent = request.headers.get('user-agent') || '';
-  if (!agent || BOTS.test(agent) || !(await env.VISIT_LIMIT.limit({ key: ip })).success || (await session(request, env))) return json({ ok: true });
+  if (isProgram(agent, request.cf?.asOrganization) || !(await env.VISIT_LIMIT.limit({ key: ip })).success || (await session(request, env))) return json({ ok: true });
   const today = berlinDate();
   if (body.event === 'view') {
     const steps = [count(env, today, 'view')];
